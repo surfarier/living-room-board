@@ -724,6 +724,7 @@
       color: rgba(255, 255, 255, 0.34);
     }
 
+    .sleep-state { display: flex; align-items: center; gap: 18px; }
     .sleep-state,
     .sleep-tiny-hint {
       font-size: 26px;
@@ -731,6 +732,26 @@
       color: rgba(255, 255, 255, 0.46);
     }
     .sleep-tiny-hint { font-size: 19px; color: rgba(255, 255, 255, 0.36); }
+
+    /* 電池電量 */
+    .battery {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-right: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+    .battery[hidden] { display: none; }
+    .battery svg { width: 1.9em; height: 1.1em; }
+    .battery .bolt { width: 0.7em; color: #ffd21f; }
+    .sleep-state .bolt { opacity: 0.6; }
+    .sleep-state .battery { margin: 0; font-size: 24px; color: inherit; }
+    .battery.low { color: #ff6a55; }
+    .sleep-state .battery.low { color: rgba(255, 106, 85, 0.75); }
 
     /* Settings modal */
     .modal-backdrop {
@@ -924,7 +945,8 @@
           <div class="clock-date">
             <span class="flap d-year" id="flYear"></span>年<span class="flap " id="flMonth"></span>月<span class="flap " id="flDay"></span>日<span class="flap d-week" id="flWeek"></span>
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="battery" data-battery hidden></span>
             <button class="icon-btn" id="nightDimBtn" type="button" title="切換夜間暗度">☾</button>
             <button class="icon-btn" id="openSettingsClock" type="button" title="設定">⚙</button>
           </div>
@@ -993,7 +1015,7 @@
   <!-- True-black sleep overlay (outside 18:00-00:30) -->
   <div class="sleep-overlay" id="sleepOverlay" role="button" tabindex="0" aria-label="休眠中，點擊暫時喚醒">
     <div class="sleep-tiny-time" id="sleepTinyTime"></div>
-    <div class="sleep-state" id="sleepState">休眠中</div>
+    <div class="sleep-state"><span id="sleepState">休眠中</span><span class="battery" data-battery hidden></span></div>
     <div class="sleep-tiny-hint">輕點暫時喚醒 30 秒</div>
   </div>
 
@@ -1341,6 +1363,30 @@
 
       // 8 個位置、每分鐘換一個，避免 OLED 長時間點亮同一批像素
       const SHIFT_PATH = [[0, 0], [5, 3], [8, 0], [5, -3], [0, -5], [-5, -3], [-8, 0], [-5, 3]];
+      // Pixel 的 Chrome 支援讀取電量；不支援的瀏覽器（如 iPhone）就不顯示
+      function renderBattery(b) {
+        const pct = Math.round(b.level * 100);
+        const low = pct <= 20 && !b.charging;
+        const bolt = '<svg class="bolt" viewBox="0 0 10 16" aria-hidden="true"><path d="M6.4 0 0.6 9h3.8L3.2 16 9.4 6.4H5.4Z" fill="currentColor"/></svg>';
+        const html = `<svg viewBox="0 0 26 16" aria-hidden="true"><rect x="1" y="2" width="21" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/>` +
+          `<rect x="23.4" y="5.5" width="2" height="5" rx="1" fill="currentColor"/>` +
+          `<rect x="3" y="4" width="${(17 * b.level).toFixed(1)}" height="8" rx="1" fill="currentColor"/></svg>${b.charging ? bolt : ''}${pct}%`;
+        document.querySelectorAll('[data-battery]').forEach(el => {
+          el.hidden = false;
+          el.classList.toggle('low', low);
+          el.setAttribute('aria-label', `電量 ${pct}%${b.charging ? '，充電中' : ''}`);
+          el.innerHTML = html;
+        });
+      }
+
+      if (navigator.getBattery) {
+        navigator.getBattery().then(b => {
+          renderBattery(b);
+          b.addEventListener('levelchange', () => renderBattery(b));
+          b.addEventListener('chargingchange', () => renderBattery(b));
+        }).catch(() => {});
+      }
+
       function shiftPixels() {
         const p = SHIFT_PATH[Math.floor(Date.now() / 60000) % SHIFT_PATH.length];
         const st = document.documentElement.style;
