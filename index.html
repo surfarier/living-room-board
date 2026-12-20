@@ -391,6 +391,40 @@
     .rain-alert-banner svg { width: 30px; height: 30px; border-radius: 3px; background: #ffffff; color: #1f74d1; }
     .rain-alert-banner b { font-size: 24px; line-height: 1; font-weight: 700; letter-spacing: 0.04em; }
     .rain-alert-banner span { font-size: 13px; font-weight: 500; }
+    /* 雨天平日早上：棕10 倒數放大、時鐘縮小 */
+    .bus-hero { display: none; }
+    .rain-bus .rain-alert-banner { display: none; }
+    .rain-bus .clock-center { flex-direction: row; align-items: flex-end; gap: 64px; }
+    /* 上排幾時、下排幾分，兩排合起來和左邊倒數牌一樣高 */
+    .rain-bus .clock-time-row { --ch: calc((min(56vh, 26.5vw) + 40px) / 2); display: grid; grid-template-columns: auto auto; gap: 8px 5px; }
+    .rain-bus .clock-time-row .clock-digit { --r: 8px; }
+    .rain-bus .clock-colon { display: none; }
+    .rain-bus .bus-hero { --ch: min(56vh, 26.5vw); display: grid; gap: 8px; }
+    .hero-sign {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 40px;
+      padding: 0 12px 0 5px;
+      border-radius: 4px;
+      background: #1f74d1;
+      color: #ffffff;
+      white-space: nowrap;
+      font-family: "Helvetica Neue", Roboto, "PingFang TC", "Noto Sans TC", sans-serif;
+    }
+    .hero-sign svg { width: 30px; height: 30px; border-radius: 3px; background: #ffffff; color: #1f74d1; }
+    .hero-sign b { font-size: 25px; line-height: 1; letter-spacing: 0.04em; }
+    .hero-sign span { margin-left: auto; font-size: 13px; font-weight: 500; }
+    .hero-count { display: flex; align-items: flex-end; gap: 6px; }
+    .hero-unit { display: grid; gap: 6px; padding: 0 0 8px 6px; text-align: left; font-weight: 700; line-height: 1; color: #d6d6d6; }
+    .hero-unit b { font-size: 46px; }
+    .hero-unit span { font-size: 22px; }
+    .hero-word { width: calc(var(--ch) * 1.72); font-size: 54px; }
+    .hero-word.long { font-size: 36px; }
+    /* 剩 10 分鐘內變黃 */
+    .bus-hero.soon .hero-sign { background: #ffd21f; color: #000000; }
+    .bus-hero.soon .hero-sign svg { background: #000000; color: #ffd21f; }
+    .bus-hero.soon .flap, .bus-hero.soon .hero-unit { color: #ffd21f; }
 
     .rain-alert-banner.show ~ .swipe-hint { display: none; }
 
@@ -963,6 +997,10 @@
         </div>
 
         <div class="clock-center">
+          <div class="bus-hero" id="busHero">
+            <div class="hero-sign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9Z" fill="currentColor"/><path d="M12 2.2v1.6M12 12v6.6a2.2 2.2 0 0 1-4.4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><b>棕10 往南港</b><span id="heroNote"></span></div>
+            <div class="hero-count" id="heroCount"></div>
+          </div>
           <div class="clock-time-row">
             <span class="flap clock-digit" id="flH1"></span>
             <span class="flap clock-digit" id="flH2"></span>
@@ -1106,10 +1144,6 @@
           <input id="cfgDimRange" type="range" min="0" max="70" step="5" value="0" />
         </div>
         <div class="field full">
-          <label for="cfgCwaKey">氣象署授權碼（選填，F-D0047-061）</label>
-          <input id="cfgCwaKey" class="key-input" type="text" placeholder="留空則使用 Open-Meteo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
-        </div>
-        <div class="field full">
           <label for="cfgTdxId">TDX Client ID（公車頁必填）</label>
           <input id="cfgTdxId" class="key-input" type="text" placeholder="貼上 Client Id" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
         </div>
@@ -1120,7 +1154,7 @@
       </div>
 
       <div class="modal-note">
-        天氣預設使用 <strong>Open-Meteo 免金鑰預報</strong>（臺北市內湖區座標 25.069, 121.588），每小時更新，並於 22:00 檢查隔日 07:00–09:00 是否會下雨，若達門檻就在時間頁顯示「<strong>明日早晨有雨</strong>」。公車頁僅在 <strong>平日（週一至週五）07:00–09:00 且停在第三頁</strong>時向 TDX 查詢，每分鐘更新；10 分鐘沒有觸控就暫停，輕點即可繼續。
+        臺北市的天氣使用<strong>氣象署</strong>預報（免授權碼），讀不到時改用 Open-Meteo，每小時更新。明早 07:00–09:00 降雨機率達門檻時，前一晚會顯示「<strong>明日早晨有雨</strong>」。<strong>平日 07:00–09:00</strong> 預報有雨，或站牌附近雨量站測到雨，時間頁就顯示<strong>棕10 往南港</strong>即時倒數，剩 10 分鐘變黃。公車頁每分鐘更新；沒下雨時，10 分鐘沒有觸控就暫停，輕點即可繼續。
       </div>
 
       <div class="modal-actions">
@@ -1148,7 +1182,6 @@
         rainThreshold: 30,
         city: '臺北市',
         district: '內湖區',
-        cwaKey: '',
         dimPercent: 0,
         tdxId: '',
         tdxSecret: ''
@@ -1252,6 +1285,11 @@
       let lastBusFetchAtMs = 0;
       let busInFlight = false;
       let lastBusTouchAt = 0;
+      let lastPointerAt = 0;
+      let rainBusDay = '';
+      let rainNowBusy = false;
+      let rainNowNextAt = 0;
+      let starBusLast = { at: 0, time: '', etaSec: null, status: '' };
       let busWasActive = null;
       let busAwake = false; // 查詢時段內喚醒並停在公車頁時，不要 30 秒就變黑
       let tdxTokenCache = { token: '', expiresAt: 0 };
@@ -1276,6 +1314,10 @@
       const rainAlertBanner = document.getElementById('rainAlertBanner');
       const rainAlertText = document.getElementById('rainAlertText');
       const rainAlertEn = document.getElementById('rainAlertEn');
+      const clockPage = document.querySelector('.clock-page');
+      const busHero = document.getElementById('busHero');
+      const heroNote = document.getElementById('heroNote');
+      const heroCount = document.getElementById('heroCount');
       const wxHeaderTitle = document.getElementById('wxHeaderTitle');
       const hourlyGrid = document.getElementById('hourlyGrid');
       const busHeaderTitle = document.getElementById('busHeaderTitle');
@@ -1382,6 +1424,77 @@
         if (changed && currentPage === 2) cascade(busArea);
       }
 
+      // 即時雨量：氣象署公開資料（免授權碼），看站牌 3 公里內最近 5 個雨量站
+      const RAIN_URL = 'https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-A0002-001.json';
+      const STOP_POS = { lat: 25.0564, lon: 121.5795 }; // 南京舊宗路口
+      function isRainingNear(json, nowMs) {
+        const root = (json && json.cwaopendata) || {};
+        const list = ((root.dataset || root.Dataset || {}).Station) || [];
+        const near = [];
+        list.forEach(st => {
+          const pos = (st.GeoInfo.Coordinates || []).find(c => c.CoordinateName === 'WGS84');
+          if (!pos || nowMs - Date.parse(st.ObsTime.DateTime) > 2400000) return; // 超過 40 分鐘的觀測不採用
+          const km = Math.hypot((pos.StationLatitude - STOP_POS.lat) * 111, (pos.StationLongitude - STOP_POS.lon) * 100.6);
+          if (km > 3) return;
+          // T = 微量降雨；負值是儀器異常
+          const mm = ['Past10Min', 'Past1hr'].map(k => {
+            const v = String(((st.RainfallElement || {})[k] || {}).Precipitation).trim();
+            return v === 'T' ? 0.1 : Number(v);
+          }).filter(v => v >= 0);
+          if (mm.length) near.push({ km, wet: mm.some(v => v > 0) });
+        });
+        if (!near.length) throw new Error('附近沒有可用的雨量站');
+        return near.sort((a, b) => a.km - b.km).slice(0, 5).some(x => x.wet);
+      }
+      // 只在平日公車時段、還沒判定有雨時，每 10 分鐘查一次；失敗 2 分鐘後重試
+      async function checkRainNow(d) {
+        if (rainBusDay === dateKey(d) || rainNowBusy || document.hidden || Date.now() < rainNowNextAt) return;
+        rainNowBusy = true;
+        try {
+          const res = await fetchWithTimeout(RAIN_URL, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (isRainingNear(res.json(), Date.now())) startRainBus(new Date());
+          rainNowNextAt = Date.now() + 600000;
+        } catch (e) {
+          rainNowNextAt = Date.now() + 120000;
+        } finally {
+          rainNowBusy = false;
+        }
+      }
+      // 早上一旦判定有雨，當天公車時段就持續顯示棕10
+      function startRainBus(d) {
+        if (!isBusWindowActive(d) || rainBusDay === dateKey(d)) return;
+        rainBusDay = dateKey(d);
+        if (hasTdxKeys() && currentPage !== 0 && Date.now() - lastPointerAt > 60000) setPage(0);
+      }
+
+      // 雨天平日早上：時鐘頁直接顯示棕10 往南港的即時到站時間
+      function isRainBusMode(d) {
+        return rainBusDay === dateKey(d) && isBusWindowActive(d) && hasTdxKeys();
+      }
+      function starBusState() {
+        const age = Date.now() - starBusLast.at;
+        // 超過 3 分鐘沒更新就不顯示舊數字，以免誤導
+        if (!starBusLast.at || age > 180000) {
+          return busState.error ? { word: '暫時查不到', note: '每分鐘重試' } : { word: '查詢中', note: '' };
+        }
+        const note = `${starBusLast.time} 更新`;
+        if (starBusLast.etaSec === null) return { word: starBusLast.status, note };
+        const min = Math.min(99, Math.floor((starBusLast.etaSec - age / 1000) / 60));
+        return min < 1 ? { word: '進站中', note, soon: true } : { min, note, soon: min <= 10 };
+      }
+      function renderBusHero(st) {
+        clockPage.classList.toggle('rain-bus', Boolean(st));
+        if (!st) return;
+        busHero.classList.toggle('soon', Boolean(st.soon));
+        heroNote.textContent = st.note;
+        const digits = st.min === undefined ? [] : String(st.min).padStart(2, ' ').split('').map(c => c.trim());
+        renderFlaps(heroCount, digits.length
+          ? digits.map((c, i) => flapHtml(c, 'clock-digit', `m${i}`, c || ' ')).join('') + '<div class="hero-unit"><b>分</b><span>到站</span></div>'
+          : flapHtml(st.word, `clock-digit hero-word${/[^\x00-\xff]{6,}/.test(st.word) ? ' long' : ''}`, 'word'), currentPage === 0);
+      }
+      document.addEventListener('pointerdown', () => { lastPointerAt = Date.now(); }, true);
+
       function renderClock() {
         const d = new Date();
         const hh = pad2(d.getHours());
@@ -1401,10 +1514,13 @@
           : (isWeekday(d) ? `公車 ${config.busStart}–${config.busEnd}` : '假日無公車排程');
 
         const showRain = morningRainAlert.willRain && morningRainAlert.targetDate === morningTargetKey(d);
-        rainAlertBanner.classList.toggle('show', showRain);
         const sameDay = d.getHours() < 9; // 午夜到早上 9 點，指的是今天早上
-        rainAlertText.textContent = sameDay ? '今日早晨有雨' : '明日早晨有雨';
-        rainAlertEn.textContent = sameDay ? 'Rain this morning' : 'Rain tomorrow morning';
+        if (showRain && sameDay) startRainBus(d);
+        const rainBus = busOn && rainBusDay === dateKey(d);
+        renderBusHero(isRainBusMode(d) ? starBusState() : null);
+        rainAlertBanner.classList.toggle('show', showRain || rainBus);
+        rainAlertText.textContent = sameDay || rainBus ? '今日早晨有雨' : '明日早晨有雨';
+        rainAlertEn.textContent = sameDay || rainBus ? 'Rain this morning' : 'Rain tomorrow morning';
 
         const inActive = isDisplayWindowActive(d);
         const tempAwake = Date.now() < sleepTempWakeUntil;
@@ -1420,6 +1536,7 @@
         sleepState.textContent = `休眠中 · ${nextWakeTime(d)} 喚醒`;
 
         busTick(busOn, shouldSleep);
+        if (busOn && !shouldSleep) checkRainNow(d);
         if (!shouldSleep) checkWeather(); // 休眠時不抓，亮起時若過期會立刻更新
       }
 
@@ -1494,14 +1611,16 @@
           busWasActive = active;
           renderBus();
         }
+        const rainMode = isRainBusMode(new Date()); // 雨天早上每分鐘更新，不暫停
+        if (rainMode && currentPage === 2) lastBusTouchAt = Date.now();
         const left = currentPage === 2 && active && hasTdxKeys()
-          ? Math.max(0, BUS_PAUSE_MS - (Date.now() - lastBusTouchAt)) : 0;
+          && !rainMode ? Math.max(0, BUS_PAUSE_MS - (Date.now() - lastBusTouchAt)) : 0;
         const sec = Math.ceil(left / 1000);
         pauseBar.style.transform = `scaleX(${left / BUS_PAUSE_MS})`;
         pauseText.textContent = sec > 0 ? `${Math.floor(sec / 60)}:${pad2(sec % 60)}` : '';
 
-        if (currentPage !== 2 || !active || sleeping || document.hidden || !hasTdxKeys()) return;
-        if (isBusPaused()) {
+        if ((currentPage !== 2 && !(rainMode && currentPage === 0)) || !active || sleeping || document.hidden || !hasTdxKeys()) return;
+        if (isBusPaused() && !rainMode) {
           if (!busArea.querySelector('.bus-stale')) renderBus();
         } else if (Date.now() - lastBusFetchAtMs >= 60000) {
           fetchBusIfNeeded();
@@ -1800,15 +1919,14 @@
         return best && Math.abs(best.start - ms) <= 3 * 3600000 ? best : null;
       }
 
+      // 氣象署公開檔案（免授權碼）：臺北市各區未來 3 天預報
+      const CWA_FORECAST_URL = 'https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Forecast/F-D0047-061.json';
       async function fetchCwa3Hourly() {
-        const key = config.cwaKey.trim();
         const district = config.district || '內湖區';
-        const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-061?Authorization=${encodeURIComponent(key)}&LocationName=${encodeURIComponent(district)}&format=JSON`;
-        const res = await fetchWithTimeout(url);
-        if (!res.ok) throw new Error(res.status === 401 ? '授權碼無效' : `HTTP ${res.status}`);
-        const json = res.json();
-        const groups = (json && json.records && json.records.Locations) || [];
-        const locs = (groups[0] && groups[0].Location) || [];
+        const res = await fetchWithTimeout(CWA_FORECAST_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const root = res.json().cwaopendata || {};
+        const locs = ((root.Dataset || {}).Locations || {}).Location || [];
         const loc = locs.find(l => l.LocationName === district);
         if (!loc) throw new Error('查無該行政區');
 
@@ -1873,9 +1991,8 @@
 
       async function loadWeather() {
         let cwaNote = '';
-        // 授權碼錯誤時氣象署的 401 回應不帶 CORS 標頭，瀏覽器只會回報 TypeError
         // F-D0047-061 只涵蓋臺北市
-        if (config.cwaKey && config.cwaKey.trim() && config.city === '臺北市') {
+        if (config.city === '臺北市') {
           try {
             await fetchCwa3Hourly();
             lastWxOkAt = Date.now();
@@ -1883,7 +2000,7 @@
             renderClock();
             return;
           } catch (err) {
-            cwaNote = `氣象署失敗（${err.name === 'AbortError' ? '連線逾時' : err instanceof TypeError ? '授權碼可能有誤' : err.message}），改用 `;
+            cwaNote = '氣象署讀取失敗，改用 ';
           }
         }
         try {
@@ -2066,7 +2183,8 @@
 
       // 只有在平日查詢時段且停在第三頁時才會送出請求
       async function fetchBusIfNeeded() {
-        if (!isBusWindowActive(new Date()) || currentPage !== 2) {
+        const nowD = new Date();
+        if (!isBusWindowActive(nowD) || (currentPage !== 2 && !isRainBusMode(nowD))) {
           renderBus();
           return;
         }
@@ -2111,6 +2229,11 @@
             loading: false,
             fetchedAt: Date.now(),
             updatedAt: `${pad2(now.getHours())}:${pad2(now.getMinutes())}${routeNote}`
+          };
+          const star = busState.dir1.find(b => b.route === STAR.route);
+          starBusLast = {
+            at: Date.now(), time: `${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
+            etaSec: star ? star.etaSec : null, status: star ? star.status : '目前沒有班次資料'
           };
         } catch (err) {
           const offline = err instanceof TypeError || err.name === 'AbortError';
@@ -2222,7 +2345,6 @@
       const cfgDimRange = document.getElementById('cfgDimRange');
       const cfgDimLabel = document.getElementById('cfgDimLabel');
       const cfgDistrict = document.getElementById('cfgDistrict');
-      const cfgCwaKey = document.getElementById('cfgCwaKey');
       const cfgTdxId = document.getElementById('cfgTdxId');
       const cfgTdxSecret = document.getElementById('cfgTdxSecret');
 
@@ -2274,7 +2396,6 @@
         cfgDimRange.value = String(config.dimPercent);
         cfgDimLabel.textContent = `${config.dimPercent}%`;
         cfgDistrict.value = config.district || '內湖區';
-        cfgCwaKey.value = config.cwaKey || '';
         cfgTdxId.value = config.tdxId;
         cfgTdxSecret.value = config.tdxSecret;
         settingsModal.classList.add('open');
@@ -2312,7 +2433,6 @@
           rainThreshold: Math.max(10, Math.min(100, Number(cfgRainThreshold.value) || 30)),
           city: cfgCity.value,
           district: cfgDistrict.value || '內湖區',
-          cwaKey: cfgCwaKey.value.trim(),
           dimPercent: Number(cfgDimRange.value) || 0,
           tdxId: cfgTdxId.value.trim(),
           tdxSecret: cfgTdxSecret.value.trim()
