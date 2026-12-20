@@ -1477,6 +1477,22 @@
       document.addEventListener('visibilitychange', keepAwake);
       document.addEventListener('click', keepAwake);
 
+      // 蓋掉系統狀態列與導覽列。瀏覽器規定要由觸控觸發，
+      // 所以每次輕點都檢查；被系統退出後再點一下就會恢復
+      async function enterFullscreen() {
+        const root = document.documentElement;
+        if (document.fullscreenElement || !root.requestFullscreen) return;
+        if (settingsModal.classList.contains('open')) return;
+        try {
+          await root.requestFullscreen({ navigationUI: 'hide' });
+          if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+        } catch (e) {}
+      }
+      // 電腦預覽不需要全螢幕，只在觸控裝置啟用
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        document.addEventListener('click', enterFullscreen);
+      }
+
       // 每日 22:00 更新；錯過、失敗或從未成功時，每 5 分鐘補抓一次
       function checkNightlyWeather() {
         const now = new Date();
