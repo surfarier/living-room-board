@@ -1512,6 +1512,12 @@
       function isBusStale() { return busState.fetchedAt > 0 && Date.now() - busState.fetchedAt > 180000; }
 
       // 每小時更新，並在 22:00 準時更新明晨預報；失敗時每 5 分鐘補抓一次
+      // 以降雨機率為準；天氣描述可能出現「毛毛雨、機率 0%」，只在完全沒有機率資料時才參考
+      function isRainExpected(pops, conds, threshold) {
+        const known = pops.filter(p => p !== null);
+        return known.length ? known.some(p => p >= threshold) : conds.some(c => /雨/.test(c));
+      }
+
       function checkWeather() {
         const now = new Date();
         if (Date.now() - lastWxTryAt < 300000) return;
@@ -1838,9 +1844,9 @@
         const from = cwaMs(`${target}T07:00:00`);
         const to = cwaMs(`${target}T09:00:00`);
         const overlaps = x => x.start < to && x.end > from;
-        const willRain =
-          pops.some(x => overlaps(x) && cwaNum(x.value) !== null && cwaNum(x.value) >= threshold) ||
-          conds.some(x => overlaps(x) && /雨/.test(x.value || ''));
+        const willRain = isRainExpected(
+          pops.filter(overlaps).map(x => cwaNum(x.value)),
+          conds.filter(overlaps).map(x => x.value || ''), threshold);
         morningRainAlert = { willRain, targetDate: target };
 
         const nowT = seriesNearest(temps, now.getTime());
@@ -1867,6 +1873,7 @@
 
       async function loadWeather() {
         let cwaNote = '';
+        // 授權碼錯誤時氣象署的 401 回應不帶 CORS 標頭，瀏覽器只會回報 TypeError
         // F-D0047-061 只涵蓋臺北市
         if (config.cwaKey && config.cwaKey.trim() && config.city === '臺北市') {
           try {
@@ -1876,7 +1883,7 @@
             renderClock();
             return;
           } catch (err) {
-            cwaNote = `氣象署失敗（${err instanceof TypeError || err.name === 'AbortError' ? '連線問題' : err.message}），改用 `;
+            cwaNote = `氣象署失敗（${err.name === 'AbortError' ? '連線逾時' : err instanceof TypeError ? '授權碼可能有誤' : err.message}），改用 `;
           }
         }
         try {
@@ -1916,12 +1923,13 @@
 
         const target = morningTargetKey(now);
         const threshold = Number(config.rainThreshold) || 30;
-        const willRain = times.some((t, i) => {
-          const hr = Number(t.slice(11, 13));
-          if (!t.startsWith(target) || hr < 7 || hr > 9) return false;
-          return Number(data.hourly.precipitation_probability[i] || 0) >= threshold ||
-            /雨/.test(wmoToZh(data.hourly.weather_code[i]));
+        const idx = times.map((t, i) => i).filter(i => {
+          const hr = Number(times[i].slice(11, 13));
+          return times[i].startsWith(target) && hr >= 7 && hr <= 9;
         });
+        const willRain = isRainExpected(
+          idx.map(i => cwaNum(data.hourly.precipitation_probability[i])),
+          idx.map(i => wmoToZh(data.hourly.weather_code[i])), threshold);
         morningRainAlert = { willRain, targetDate: target };
 
         const temps = hourly.map(h => h.temp);
