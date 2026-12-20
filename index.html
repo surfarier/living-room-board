@@ -819,7 +819,9 @@
     }
     .time-set-title { font-size: 15px; font-weight: 700; color: #ffd21f; }
     .time-set-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .time-set-row label { font-size: 14px; color: var(--text); }
+    .time-set-row label, .time-set-row span { font-size: 15px; color: var(--text); }
+    .time-set-name { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 64px; }
+    .time-set-name input { width: 18px; height: 18px; margin: 0; accent-color: #ffd21f; }
     .time-set-row .btn { font-size: 14px; }
     .time-set-sum { font-size: 13px; color: var(--text-muted); }
     .field input[type="time"] { color-scheme: dark; }
@@ -1020,7 +1022,7 @@
     <span class="pager-dot" data-dot="2"></span>
   </div>
 
-  <!-- True-black sleep overlay (outside 18:00-00:30) -->
+  <!-- True-black sleep overlay (outside the display windows) -->
   <div class="sleep-overlay" id="sleepOverlay" role="button" tabindex="0" aria-label="休眠中，點擊暫時喚醒">
     <div class="sleep-tiny-time" id="sleepTinyTime"></div>
     <div class="sleep-state"><span id="sleepState">休眠中</span><span class="battery" data-battery hidden></span></div>
@@ -1041,12 +1043,17 @@
         <div class="field full time-set">
           <div class="time-set-title">螢幕常亮時間</div>
           <div class="time-set-row">
-            <label for="cfgDisplayStart">亮起</label>
-            <input id="cfgDisplayStart" type="time" value="18:00" />
-            <label for="cfgDisplayEnd">休眠</label>
-            <input id="cfgDisplayEnd" type="time" value="00:30" />
-            <button class="btn" type="button" data-display="18:00,00:30">晚上</button>
-            <button class="btn" type="button" data-display="00:00,00:00">整天</button>
+            <label class="time-set-name"><input id="cfgMorningOn" type="checkbox" checked />早上</label>
+            <input id="cfgMorningStart" type="time" value="07:00" aria-label="早上亮起時間" />
+            <span>到</span>
+            <input id="cfgMorningEnd" type="time" value="09:00" aria-label="早上休眠時間" />
+          </div>
+          <div class="time-set-row">
+            <span class="time-set-name">晚上</span>
+            <input id="cfgDisplayStart" type="time" value="18:00" aria-label="晚上亮起時間" />
+            <span>到</span>
+            <input id="cfgDisplayEnd" type="time" value="00:00" aria-label="晚上休眠時間" />
+            <button class="btn" type="button" id="allDayBtn">整天亮</button>
           </div>
           <div class="time-set-sum" id="displaySummary"></div>
         </div>
@@ -1130,8 +1137,11 @@
       const STORAGE_KEY = 'muji_dashboard_3page_v1';
 
       const DEFAULT_CONFIG = {
-        displayStart: '18:00',
-        displayEnd: '00:30',
+        morningOn: true, // 早上常亮時段
+        morningStart: '07:00',
+        morningEnd: '09:00',
+        displayStart: '18:00', // 晚上常亮時段
+        displayEnd: '00:00',
         busStart: '07:00',
         busEnd: '09:00',
         stopName: '南京舊宗路口',
@@ -1215,7 +1225,7 @@
       // 「明日早晨」指的日期；過了午夜到清晨 5 點前，仍指即將到來的這個早晨
       function morningTargetKey(d) {
         const t = new Date(d.getTime());
-        if (t.getHours() >= 5) t.setDate(t.getDate() + 1);
+        if (t.getHours() >= 9) t.setDate(t.getDate() + 1);
         return dateKey(t);
       }
 
@@ -1284,7 +1294,10 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return { ...DEFAULT_CONFIG };
-          return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+          const saved = JSON.parse(raw);
+          // 舊版只有一個時段且預設 00:30 休眠，升級成新的晚上時段
+          if (saved.morningStart === undefined && saved.displayEnd === '00:30') saved.displayEnd = DEFAULT_CONFIG.displayEnd;
+          return { ...DEFAULT_CONFIG, ...saved };
         } catch (e) {
           return { ...DEFAULT_CONFIG };
         }
@@ -1306,12 +1319,26 @@
         return day >= 1 && day <= 5;
       }
 
+      function inWindow(cur, start, end) {
+        const a = timeStrToMinutes(start);
+        const b = timeStrToMinutes(end);
+        return a <= b ? (cur >= a && cur < b) : (cur >= a || cur < b);
+      }
+      // 早上＋晚上兩個時段；晚上的兩個時間相同 = 整天常亮
+      function isLitAt(cur, c) {
+        return c.displayStart === c.displayEnd || inWindow(cur, c.displayStart, c.displayEnd) ||
+          (c.morningOn && inWindow(cur, c.morningStart, c.morningEnd));
+      }
       function isDisplayWindowActive(d) {
+        return isLitAt(d.getHours() * 60 + d.getMinutes(), config);
+      }
+      function nextWakeTime(d) {
         const cur = d.getHours() * 60 + d.getMinutes();
-        const sMin = timeStrToMinutes(config.displayStart || '18:00');
-        const eMin = timeStrToMinutes(config.displayEnd || '00:30');
-        if (sMin === eMin) return true; // 兩個時間相同 = 整天常亮
-        return sMin <= eMin ? (cur >= sMin && cur < eMin) : (cur >= sMin || cur < eMin);
+        for (let i = 1; i <= 1440; i++) {
+          const t = (cur + i) % 1440;
+          if (isLitAt(t, config)) return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
+        }
+        return '';
       }
 
       function isBusWindowActive(d) {
@@ -1375,7 +1402,7 @@
 
         const showRain = morningRainAlert.willRain && morningRainAlert.targetDate === morningTargetKey(d);
         rainAlertBanner.classList.toggle('show', showRain);
-        const sameDay = d.getHours() < 5; // 過了午夜，指的就是今天早上
+        const sameDay = d.getHours() < 9; // 午夜到早上 9 點，指的是今天早上
         rainAlertText.textContent = sameDay ? '今日早晨有雨' : '明日早晨有雨';
         rainAlertEn.textContent = sameDay ? 'Rain this morning' : 'Rain tomorrow morning';
 
@@ -1390,7 +1417,7 @@
         else if (!sleepSince) sleepSince = Date.now();
         sleepOverlay.classList.toggle('dark', shouldSleep && Date.now() - sleepSince >= 10000);
         sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-        sleepState.textContent = `休眠中 · ${config.displayStart} 喚醒`;
+        sleepState.textContent = `休眠中 · ${nextWakeTime(d)} 喚醒`;
 
         busTick(busOn, shouldSleep);
         if (!shouldSleep) checkWeather(); // 休眠時不抓，亮起時若過期會立刻更新
@@ -1429,7 +1456,7 @@
         st.setProperty('--shift-y', `${p[1]}px`);
       }
 
-      // 看板在前景時不讓系統熄屏；休眠時段靠全黑遮罩，18:00 才能自動亮起
+      // 看板在前景時不讓系統熄屏；休眠時段靠全黑遮罩，時間到才能自動亮起
       let wakeLock = null;
       let wakeLockPending = false;
       async function keepAwake() {
@@ -2174,6 +2201,9 @@
       });
 
       // Settings modal
+      const cfgMorningOn = document.getElementById('cfgMorningOn');
+      const cfgMorningStart = document.getElementById('cfgMorningStart');
+      const cfgMorningEnd = document.getElementById('cfgMorningEnd');
       const cfgDisplayStart = document.getElementById('cfgDisplayStart');
       const cfgDisplayEnd = document.getElementById('cfgDisplayEnd');
       const cfgBusStart = document.getElementById('cfgBusStart');
@@ -2189,25 +2219,42 @@
       const cfgTdxSecret = document.getElementById('cfgTdxSecret');
 
       // 即時說明目前選的常亮時段
-      function updateDisplaySummary() {
-        const a = cfgDisplayStart.value;
-        const b = cfgDisplayEnd.value;
-        const el = document.getElementById('displaySummary');
-        if (!a || !b) { el.textContent = '請選擇亮起和休眠的時間'; return; }
-        const s = timeStrToMinutes(a);
-        const e = timeStrToMinutes(b);
-        if (s === e) { el.textContent = '整天常亮，不休眠（螢幕和電池耗損較大）'; return; }
-        const len = (e - s + 1440) % 1440;
-        const dur = `${Math.floor(len / 60)} 小時${len % 60 ? ` ${len % 60} 分` : ''}`;
-        el.textContent = `每天 ${a} 亮起，${e < s ? '隔天 ' : ''}${b} 休眠，共亮 ${dur}，其餘時間全黑`;
+      function readDisplayForm() {
+        return {
+          morningOn: cfgMorningOn.checked,
+          morningStart: cfgMorningStart.value || DEFAULT_CONFIG.morningStart,
+          morningEnd: cfgMorningEnd.value || DEFAULT_CONFIG.morningEnd,
+          displayStart: cfgDisplayStart.value || DEFAULT_CONFIG.displayStart,
+          displayEnd: cfgDisplayEnd.value || DEFAULT_CONFIG.displayEnd
+        };
       }
-      [cfgDisplayStart, cfgDisplayEnd].forEach(el => el.addEventListener('input', updateDisplaySummary));
-      document.querySelectorAll('[data-display]').forEach(btn => btn.addEventListener('click', () => {
-        [cfgDisplayStart.value, cfgDisplayEnd.value] = btn.dataset.display.split(',');
+      function updateDisplaySummary() {
+        const c = readDisplayForm();
+        const el = document.getElementById('displaySummary');
+        cfgMorningStart.disabled = cfgMorningEnd.disabled = !c.morningOn;
+        let lit = 0;
+        for (let t = 0; t < 1440; t++) if (isLitAt(t, c)) lit++;
+        if (lit === 1440) { el.textContent = '整天常亮，不休眠（螢幕和電池耗損較大）'; return; }
+        const end = t => (t === '00:00' ? '24:00' : t);
+        const parts = [];
+        if (c.morningOn && c.morningStart !== c.morningEnd) parts.push(`${c.morningStart}–${end(c.morningEnd)}`);
+        parts.push(`${c.displayStart}–${end(c.displayEnd)}`);
+        el.textContent = `每天 ${parts.join('、')} 亮，共 ${Math.floor(lit / 60)} 小時${lit % 60 ? ` ${lit % 60} 分` : ''}，其餘時間全黑`;
+      }
+      [cfgMorningOn, cfgMorningStart, cfgMorningEnd, cfgDisplayStart, cfgDisplayEnd]
+        .forEach(el => el.addEventListener('input', updateDisplaySummary));
+      document.getElementById('allDayBtn').addEventListener('click', () => {
+        // 再按一次就恢復成晚上時段
+        const isAllDay = cfgDisplayStart.value === cfgDisplayEnd.value;
+        cfgDisplayStart.value = isAllDay ? DEFAULT_CONFIG.displayStart : '00:00';
+        cfgDisplayEnd.value = DEFAULT_CONFIG.displayEnd;
         updateDisplaySummary();
-      }));
+      });
 
       function openSettings() {
+        cfgMorningOn.checked = config.morningOn;
+        cfgMorningStart.value = config.morningStart;
+        cfgMorningEnd.value = config.morningEnd;
         cfgDisplayStart.value = config.displayStart;
         cfgDisplayEnd.value = config.displayEnd;
         updateDisplaySummary();
@@ -2250,8 +2297,7 @@
 
       document.getElementById('saveCfgBtn').addEventListener('click', () => {
         config = {
-          displayStart: cfgDisplayStart.value || '18:00',
-          displayEnd: cfgDisplayEnd.value || '00:30',
+          ...readDisplayForm(),
           busStart: cfgBusStart.value || '07:00',
           busEnd: cfgBusEnd.value || '09:00',
           stopName: cfgStopName.value.trim() || '南京舊宗路口',
