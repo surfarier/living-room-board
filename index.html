@@ -339,6 +339,7 @@
       --r: 12px;
       width: calc(var(--ch) * 0.68);
       font-size: calc(var(--ch) * 0.98);
+      color: #d6d6d6;
     }
 
     /* 轉軸：左右兩側的小卡榫 */
@@ -366,7 +367,7 @@
       width: 9px;
       height: 9px;
       border-radius: 50%;
-      background: var(--kraft);
+      background: #d6d6d6;
     }
 
     /* Blue misty rain warning with subtle condensation sheen */
@@ -406,9 +407,9 @@
       inset: 0;
       background: linear-gradient(105deg, transparent 22%, rgba(226, 245, 255, 0.26) 48%, transparent 72%);
       transform: translateX(-100%);
-      animation: mistDrift 4.6s ease-in-out infinite;
       pointer-events: none;
     }
+    .rain-alert-banner.sheen::before { animation: mistDrift 4.6s ease-in-out; }
 
     .rain-alert-banner.show {
       display: inline-flex;
@@ -455,7 +456,7 @@
       padding-top: 9px;
     }
 
-    .hour-slot { position: relative; min-width: 0; min-height: 0; }
+    .hour-slot { --day: #a6d3ee; --night: #8f8ac4; position: relative; min-width: 0; min-height: 0; }
 
     /* 整張卡片就是一片翻牌；日夜底色跟著牌面一起翻 */
     .flap.hour-cell {
@@ -476,15 +477,19 @@
       position: relative;
       height: 100%;
       box-sizing: border-box;
-      padding: 0 12px;
+      padding: 0 9px;
       display: grid;
       grid-template-columns: auto 1fr;
       grid-template-rows: 1fr 1fr;
       grid-template-areas: "icon temp" "info temp";
       text-align: left;
-      background: linear-gradient(#333a7c, #262c63 50%, #10132f 50%, #181c42);
+      /* 牌面一律黑色，只用邊框區分白天與晚上 */
+      border: 4px solid var(--night);
+      border-radius: var(--r);
+      background: linear-gradient(#262626, #1a1a1a 50%, #080808 50%, #101010);
+      color: #e6e6e6;
     }
-    .face.day { background: linear-gradient(#4fa6e6, #3a91d3 50%, #1f659d 50%, #2a76b2); }
+    .face.day { border-color: var(--day); }
 
     /* 轉軸卡榫 */
     .hour-cell::before,
@@ -504,30 +509,29 @@
     .hour-cell::after, .bus-row .flap::after { right: 0; transform: scaleX(-1); }
     .bus-row .flap::before, .bus-row .flap::after { top: calc(50% - 6px); width: 4px; height: 12px; }
 
-    /* 時間牌：跨在卡片上緣中央 */
+    /* 時間牌：與卡片框線同色、連成一體的實心小牌 */
     .h-time {
       position: absolute;
       z-index: 4;
-      top: -11px;
+      top: -10px;
       left: 50%;
       transform: translateX(-50%);
       padding: 2px 11px;
-      border: 1px solid #5a63b5;
       border-radius: 5px;
-      background: linear-gradient(#333a7c, #1d2252);
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      background: var(--night);
       font: 700 17px/1.15 "Roboto Condensed", sans-serif-condensed, "HelveticaNeue-CondensedBold", "Helvetica Neue", sans-serif;
       letter-spacing: 0.04em;
-      color: #ffffff;
+      color: #000000;
     }
-    .h-time.day { border-color: #8cc8f2; background: linear-gradient(#3a91d3, #1f659d); }
+    .h-time.day { background: var(--day); }
 
     .h-icon { grid-area: icon; align-self: end; width: 54px; height: 54px; margin-bottom: 5px; }
     .h-icon svg { display: block; }
     .h-temp { grid-area: temp; place-self: center end; font-size: min(80px, 9.6vw); line-height: 1; }
-    .h-info { grid-area: info; align-self: start; width: 62px; padding-top: 6px; }
-    .h-pop { color: #a9dcff; /* 與雨滴圖示同色 */ font-size: 25px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .h-cond { margin-top: 2px; max-height: 2.3em; font-size: 15px; line-height: 1.15; white-space: normal; overflow: hidden; }
+    .h-info { grid-area: info; align-self: start; width: 62px; padding-top: 3px; }
+    .rainy .h-pop { color: #a9dcff; /* 與雨滴圖示同色 */ }
+    .h-pop { color: #9a9a9a; font-size: 25px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .h-cond { margin-top: 2px; color: #bdbdbd; max-height: 2.3em; font-size: 15px; line-height: 1.15; white-space: normal; overflow: hidden; }
 
     /* Page 3: 南京舊宗路口 Both Directions */
     .bus-page {
@@ -721,7 +725,9 @@
       font-weight: 700;
       line-height: 1;
       font-variant-numeric: tabular-nums;
-      color: rgba(255, 255, 255, 0.34);
+      /* 空心字：大小不變，發亮面積少很多 */
+      color: transparent;
+      -webkit-text-stroke: 2px rgba(255, 255, 255, 0.5);
     }
 
     .sleep-state { display: flex; align-items: center; gap: 18px; }
@@ -896,8 +902,13 @@
 
     .toast.show { opacity: 1; }
 
+    /* 大數字移動範圍要大於筆畫寬度，才不會有一直亮著的地方 */
+    .clock-center {
+      translate: calc(var(--shift-x) * 3.5) calc(var(--shift-y) * 2.4);
+      transition: translate 3s ease;
+    }
+
     /* OLED 防烙印：固定元素每分鐘微幅位移 */
-    .clock-center,
     .clock-top-actions,
     .pager-dots,
     .wx-page > *,
@@ -1222,6 +1233,7 @@
       let config = loadConfig();
       let currentPage = 0; // 0: Time, 1: 24h Weather, 2: 南京舊宗路口 Bus
       let nightDimOn = false;
+      let lastSheenMinute = '';
       let sleepTempWakeUntil = 0;
       let lastWxOkAt = 0;       // 最近一次成功取得天氣
       let lastWxTryAt = 0;
@@ -1306,8 +1318,19 @@
         return sMin <= eMin ? (cur >= sMin && cur <= eMin) : (cur >= sMin || cur <= eMin);
       }
 
+      // 22:00–06:00 自動調暗，保護螢幕也比較不刺眼
+      const LATE_DIM = 30;
+      let lateDim = false;
+      function checkLateDim(d) {
+        const late = d.getHours() >= 22 || d.getHours() < 6;
+        if (late === lateDim) return;
+        lateDim = late;
+        applyDim();
+      }
+
       function applyDim() {
-        const pct = nightDimOn ? Math.max(45, Number(config.dimPercent || 0)) : Number(config.dimPercent || 0);
+        const floor = nightDimOn ? 45 : lateDim ? LATE_DIM : 0;
+        const pct = Math.max(floor, Number(config.dimPercent || 0));
         document.documentElement.style.setProperty('--dim-opacity', String(pct / 100));
         nightDimBtn.classList.toggle('is-on', nightDimOn);
       }
@@ -1338,6 +1361,7 @@
         ].forEach(([id, v]) => setFlap(document.getElementById(id), String(v), currentPage === 0));
 
         shiftPixels();
+        checkLateDim(d);
 
         const busOn = isBusWindowActive(d);
         clockBusDot.className = 'dot ' + (busOn ? 'active' : '');
@@ -1354,6 +1378,16 @@
         else if (tempAwake) busAwake = true;
         const shouldSleep = !inActive && !tempAwake && !busAwake && !settingsModal.classList.contains('open');
         sleepOverlay.classList.toggle('active', shouldSleep);
+
+        // 雨天提示的反光每分鐘掃一次，休眠時不跑
+        if (mm !== lastSheenMinute) {
+          lastSheenMinute = mm;
+          rainAlertBanner.classList.remove('sheen');
+          if (showRain && !shouldSleep && currentPage === 0) {
+            void rainAlertBanner.offsetWidth;
+            rainAlertBanner.classList.add('sheen');
+          }
+        }
         sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
         sleepState.textContent = `休眠中 · ${config.displayStart} 喚醒`;
 
