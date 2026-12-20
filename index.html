@@ -6,6 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="客廳看板" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="theme-color" content="#181715" />
   <title>客廳電子看板 — 無印極簡三頁版</title>
   <style>
@@ -23,6 +27,8 @@
       --muji-red-soft: rgba(184, 74, 69, 0.16);
       --green: #7da688;
       --dim-opacity: 0;
+      --shift-x: 0px;
+      --shift-y: 0px;
       --safe-l: env(safe-area-inset-left, 0px);
       --safe-r: env(safe-area-inset-right, 0px);
       --safe-t: env(safe-area-inset-top, 0px);
@@ -268,7 +274,7 @@
     }
 
     .clock-hhmm {
-      font-size: clamp(92px, 26vw, 190px);
+      font-size: clamp(92px, min(26vw, 52vh), 220px);
       font-weight: 700;
       letter-spacing: -0.025em;
       color: var(--text);
@@ -632,7 +638,7 @@
       gap: 6px;
       font-size: 10px;
       color: var(--text-dim);
-      padding-right: 46px;
+      padding-right: 58px;
       min-height: 20px;
       white-space: nowrap;
       overflow: hidden;
@@ -832,7 +838,15 @@
 
     .toast.show { opacity: 1; }
 
-    /* iPhone SE 橫放（高 375px）：卡片改為橫向排列，避免內容被裁切 */
+    /* OLED 防烙印：固定元素每分鐘微幅位移 */
+    .clock-center,
+    .clock-top-actions,
+    .pager-dots { translate: var(--shift-x) var(--shift-y); }
+    .swipe-hint { translate: var(--shift-x) 0; }
+    .sleep-tiny-time,
+    .sleep-tiny-hint { translate: calc(var(--shift-x) * 12) calc(var(--shift-y) * 12); }
+
+    /* 手機橫放（iPhone SE高 375px、Pixel 4 高 393px）：卡片改為橫向排列，避免內容被裁切 */
     @media (max-height: 430px) and (min-width: 601px) {
       .wx-page { gap: 7px; }
       .hour-cell {
@@ -1411,6 +1425,8 @@
         clockSec.textContent = pad2(d.getSeconds());
         clockDate.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`;
 
+        shiftPixels();
+
         const busOn = isBusWindowActive(d);
         clockBusDot.className = 'dot ' + (busOn ? 'active' : '');
         clockBusStatusText.textContent = busOn
@@ -1431,6 +1447,28 @@
         if (simTime !== 'real' && Date.now() - simSetAt > 120000) setSimTime('real');
         checkNightlyWeather();
       }
+
+      // 8 個位置、每分鐘換一個，避免 OLED 長時間點亮同一批像素
+      const SHIFT_PATH = [[0, 0], [5, 3], [8, 0], [5, -3], [0, -5], [-5, -3], [-8, 0], [-5, 3]];
+      function shiftPixels() {
+        const p = SHIFT_PATH[Math.floor(Date.now() / 60000) % SHIFT_PATH.length];
+        const st = document.documentElement.style;
+        st.setProperty('--shift-x', `${p[0]}px`);
+        st.setProperty('--shift-y', `${p[1]}px`);
+      }
+
+      // 看板在前景時不讓系統熄屏；休眠時段靠全黑遮罩，18:00 才能自動亮起
+      let wakeLock = null;
+      let wakeLockPending = false;
+      async function keepAwake() {
+        if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+        if (wakeLockPending || (wakeLock && !wakeLock.released)) return;
+        wakeLockPending = true;
+        try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { wakeLock = null; }
+        wakeLockPending = false;
+      }
+      document.addEventListener('visibilitychange', keepAwake);
+      document.addEventListener('click', keepAwake);
 
       // 每日 22:00 更新；錯過、失敗或從未成功時，每 5 分鐘補抓一次
       function checkNightlyWeather() {
@@ -2132,6 +2170,8 @@
       renderBus();
       refreshWeather();
       setInterval(renderClock, 1000);
+      keepAwake();
+      setInterval(keepAwake, 30000);
     })();
   </script>
 </body>
