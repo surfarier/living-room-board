@@ -95,24 +95,6 @@
       transition: opacity 0.25s ease;
     }
 
-    .idle-bar-wrap {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: rgba(239, 236, 230, 0.06);
-      z-index: 10;
-    }
-
-    .idle-bar {
-      height: 100%;
-      width: 100%;
-      background: var(--kraft);
-      transform-origin: left center;
-      transition: transform 0.2s linear;
-    }
-
     /* Shared subtle header & pager */
     .page-header {
       display: flex;
@@ -486,6 +468,25 @@
       background: var(--bg);
     }
 
+    /* 公車頁倒數條：10 分鐘沒觸控就暫停更新 */
+    .bus-page > .pause-bar-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(239, 236, 230, 0.06);
+      translate: none;
+    }
+
+    .pause-bar {
+      height: 100%;
+      background: var(--kraft);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 1s linear;
+    }
+
     .bus-grid {
       flex: 1;
       min-height: 0;
@@ -644,33 +645,6 @@
       overflow: hidden;
     }
 
-    .sim-bar {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 2px;
-    }
-
-    .sim-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 10px;
-      padding: 3px 7px;
-      border-radius: 4px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .sim-btn.active {
-      background: var(--surface-2);
-      color: var(--text);
-      font-weight: 500;
-    }
-
     /* Sleep overlay */
     .sleep-overlay {
       position: fixed;
@@ -774,6 +748,11 @@
       outline: none;
     }
 
+    .field input.key-input {
+      font-family: Menlo, "Roboto Mono", monospace;
+      font-size: 14px;
+    }
+
     .field input:focus,
     .field select:focus {
       border-color: var(--kraft);
@@ -841,7 +820,9 @@
     /* OLED 防烙印：固定元素每分鐘微幅位移 */
     .clock-center,
     .clock-top-actions,
-    .pager-dots { translate: var(--shift-x) var(--shift-y); }
+    .pager-dots,
+    .wx-page > *,
+    .bus-page > * { translate: var(--shift-x) var(--shift-y); }
     .swipe-hint { translate: var(--shift-x) 0; }
     .sleep-tiny-time,
     .sleep-tiny-hint { translate: calc(var(--shift-x) * 12) calc(var(--shift-y) * 12); }
@@ -916,15 +897,10 @@
 
       <!-- Page 2: 24-Hour Weather -->
       <section class="page wx-page" aria-label="24小時天氣預報">
-        <div class="idle-bar-wrap" aria-hidden="true">
-          <div class="idle-bar" id="idleBarWx"></div>
-        </div>
-
         <div class="page-header">
           <button class="nav-btn" id="wxBackClock" type="button">← 時間</button>
           <div class="header-title" id="wxHeaderTitle">未來 24 小時（逐 3 小時）· 臺北市內湖區</div>
           <div class="header-meta">
-            <span id="idleTextWx">30s</span>
             <button class="nav-btn" id="wxToBus" type="button">公車 →</button>
           </div>
         </div>
@@ -932,40 +908,31 @@
         <div class="wx-summary-bar">
           <div class="wx-now-left">
             <div class="wx-icon-main" id="wxNowIcon" aria-hidden="true"></div>
-            <div class="wx-now-temp" id="wxNowTemp">20°</div>
+            <div class="wx-now-temp" id="wxNowTemp">--</div>
             <div>
-              <div class="wx-now-desc" id="wxNowDesc">陰有雨</div>
-              <div class="wx-now-range" id="wxNowRange">未來 24 小時 15–23°C</div>
+              <div class="wx-now-desc" id="wxNowDesc">載入中</div>
+              <div class="wx-now-range" id="wxNowRange"></div>
             </div>
           </div>
-          <div class="wx-source-note" id="wxSourceNote">Open-Meteo 免金鑰預報</div>
+          <div class="wx-source-note" id="wxSourceNote"></div>
         </div>
 
         <div class="hourly-scroll" id="hourlyGrid"></div>
 
         <div class="page-footer">
-          <span id="wxFooterHint">22:00 更新預報</span>
-          <div class="sim-bar" role="group" aria-label="狀態測試">
-            <button class="sim-btn active" data-sim="real" type="button">實際</button>
-            <button class="sim-btn" data-sim="07:45" type="button">07:45</button>
-            <button class="sim-btn" data-sim="14:00" type="button">14:00 休眠</button>
-            <button class="sim-btn" data-sim="22:00" type="button">22:00</button>
-            <button class="sim-btn" id="simRainBtn" type="button">模擬明晨雨</button>
-          </div>
+          <span id="wxFooterHint">每小時更新</span>
         </div>
       </section>
 
       <!-- Page 3: 南京舊宗路口 Both Directions -->
       <section class="page bus-page" aria-label="南京舊宗路口公車到站時間">
-        <div class="idle-bar-wrap" aria-hidden="true">
-          <div class="idle-bar" id="idleBarBus"></div>
-        </div>
+        <div class="pause-bar-wrap" aria-hidden="true"><div class="pause-bar" id="pauseBar"></div></div>
 
         <div class="page-header">
           <button class="nav-btn" id="busBackWx" type="button">← 天氣</button>
           <div class="header-title" id="busHeaderTitle">南京舊宗路口 · 雙向公車</div>
           <div class="header-meta">
-            <span id="idleTextBus">30s</span>
+            <span id="pauseText"></span>
             <button class="icon-btn" id="openSettingsBus" type="button" title="設定">⚙</button>
           </div>
         </div>
@@ -974,12 +941,6 @@
 
         <div class="page-footer">
           <span id="busFooterHint">07:00–09:00 滑入此頁即時查詢</span>
-          <div class="sim-bar" role="group" aria-label="公車時段測試">
-            <button class="sim-btn" data-sim="mon-07:45" type="button">平日 07:45</button>
-            <button class="sim-btn" data-sim="sat-07:45" type="button">假日 07:45</button>
-            <button class="sim-btn" data-sim="real" type="button">實際</button>
-            <button class="nav-btn" id="busHomeBtn" type="button" style="padding:3px 8px;font-size:10px;">回時間</button>
-          </div>
         </div>
       </section>
     </div>
@@ -1045,14 +1006,6 @@
           </select>
         </div>
         <div class="field">
-          <label for="cfgIdleSec">閒置回時間頁秒數</label>
-          <input id="cfgIdleSec" type="number" min="10" max="180" step="5" value="30" />
-        </div>
-        <div class="field full">
-          <label for="cfgDimRange">夜間暗度遮罩：<span id="cfgDimLabel">0%</span></label>
-          <input id="cfgDimRange" type="range" min="0" max="70" step="5" value="0" />
-        </div>
-        <div class="field">
           <label for="cfgDistrict">臺北市行政區（CWA 逐 3 小時用）</label>
           <select id="cfgDistrict">
             <option value="內湖區" selected>內湖區</option>
@@ -1069,22 +1022,26 @@
             <option value="北投區">北投區</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field full">
+          <label for="cfgDimRange">夜間暗度遮罩：<span id="cfgDimLabel">0%</span></label>
+          <input id="cfgDimRange" type="range" min="0" max="70" step="5" value="0" />
+        </div>
+        <div class="field full">
           <label for="cfgCwaKey">氣象署授權碼（選填，F-D0047-061）</label>
-          <input id="cfgCwaKey" type="password" placeholder="留空則用 Open-Meteo 逐 3 小時" autocomplete="off" />
+          <input id="cfgCwaKey" class="key-input" type="text" placeholder="留空則使用 Open-Meteo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
         </div>
-        <div class="field">
-          <label for="cfgTdxId">TDX Client ID（選填）</label>
-          <input id="cfgTdxId" type="text" placeholder="留空顯示示範路線" autocomplete="off" />
+        <div class="field full">
+          <label for="cfgTdxId">TDX Client ID（公車頁必填）</label>
+          <input id="cfgTdxId" class="key-input" type="text" placeholder="貼上 Client Id" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
         </div>
-        <div class="field">
-          <label for="cfgTdxSecret">TDX Client Secret（選填）</label>
-          <input id="cfgTdxSecret" type="password" placeholder="留空顯示示範路線" autocomplete="off" />
+        <div class="field full">
+          <label for="cfgTdxSecret">TDX Client Secret（公車頁必填）</label>
+          <input id="cfgTdxSecret" class="key-input" type="text" placeholder="貼上 Client Secret" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
         </div>
       </div>
 
       <div class="modal-note">
-        天氣預設使用 <strong>Open-Meteo 免金鑰預報</strong>（臺北市內湖區座標 25.069, 121.588），每日 22:00 自動檢查隔日 07:00–09:00 是否會下雨，若達門檻就在時間頁顯示「<strong>明日早晨有雨</strong>」。公車頁僅在 <strong>平日（週一至週五）07:00–09:00 且滑到第三頁</strong>時向 TDX 查詢「南京舊宗路口」雙向所有路線。
+        天氣預設使用 <strong>Open-Meteo 免金鑰預報</strong>（臺北市內湖區座標 25.069, 121.588），每小時更新，並於 22:00 檢查隔日 07:00–09:00 是否會下雨，若達門檻就在時間頁顯示「<strong>明日早晨有雨</strong>」。公車頁僅在 <strong>平日（週一至週五）07:00–09:00 且停在第三頁</strong>時向 TDX 查詢，每分鐘更新；10 分鐘沒有觸控就暫停，輕點即可繼續。
       </div>
 
       <div class="modal-actions">
@@ -1110,7 +1067,6 @@
         city: '臺北市',
         district: '內湖區',
         cwaKey: '',
-        idleSeconds: 30,
         dimPercent: 0,
         tdxId: '',
         tdxSecret: ''
@@ -1126,41 +1082,6 @@
       };
 
       const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-
-      // Fallback demo 24h forecast (grounded Taipei ranges: 15-23°C, 50-100% rain)
-      function buildDemoHourly() {
-        const now = new Date();
-        const startHr = Math.floor(now.getHours() / 3) * 3;
-        const start = new Date(now.getTime());
-        start.setHours(startHr, 0, 0, 0);
-        const base = [];
-        for (let i = 0; i < 8; i++) {
-          const t = new Date(start.getTime() + i * 3 * 3600000);
-          const hr = t.getHours();
-          const temp = hr >= 12 && hr <= 15 ? 21 : hr >= 18 && hr <= 21 ? 18 : 16;
-          const pop = hr >= 21 || hr <= 9 ? 70 : 40;
-          base.push({
-            label: `${pad2(hr)}:00`,
-            temp,
-            pop,
-            cond: pop >= 60 ? '陰有雨' : '多雲'
-          });
-        }
-        return base;
-      }
-
-      // Grounded demo routes serving 南京舊宗路口 (both directions)
-      const DEMO_BUS_BY_DIR = {
-        dir0: [
-          { route: '南京幹線', dest: '往 圓環・後車站', etaMin: 3 },
-          { route: '棕10', dest: '往 捷運南京復興', etaMin: 11 },
-          { route: '雙園巴士', dest: '往 捷運南港站', etaMin: 18 }
-        ],
-        dir1: [
-          { route: '南京幹線', dest: '往 內湖・南港高工', etaMin: 5 },
-          { route: '棕10', dest: '往 捷運大湖公園', etaMin: 14 }
-        ]
-      };
 
       function wmoToZh(code) {
         if (code === 0) return '晴朗';
@@ -1240,39 +1161,29 @@
 
       let config = loadConfig();
       let currentPage = 0; // 0: Time, 1: 24h Weather, 2: 南京舊宗路口 Bus
-      let simTime = 'real';
-      let forceRainAlert = false;
       let nightDimOn = false;
       let sleepTempWakeUntil = 0;
-      let idleRemaining = config.idleSeconds;
-      let idleTimer = null;
       let lastWxOkAt = 0;       // 最近一次成功取得天氣
       let lastWxTryAt = 0;
       let wxInFlight = null;
       let lastBusFetchAtMs = 0;
       let busInFlight = false;
-      let simSetAt = 0;
+      let lastBusTouchAt = 0;
+      let busWasActive = null;
+      let busAwake = false; // 查詢時段內喚醒並停在公車頁時，不要 30 秒就變黑
       let tdxTokenCache = { token: '', expiresAt: 0 };
 
       let wxState = {
-        tempNow: 20,
-        desc: '陰有雨',
-        minT: 15,
-        maxT: 23,
-        source: '示範資料（尚未取得預報）',
+        tempNow: null,
+        desc: '載入中',
+        minT: null,
+        maxT: null,
+        source: '',
         place: '',
-        hourly: buildDemoHourly()
+        hourly: []
       };
       let morningRainAlert = { willRain: false, targetDate: '' };
-      let busState = {
-        dir0: DEMO_BUS_BY_DIR.dir0.map(x => ({ ...x })),
-        dir1: DEMO_BUS_BY_DIR.dir1.map(x => ({ ...x })),
-        error: '',
-        isDemo: true,
-        loading: false,
-        fetchedAt: 0,
-        updatedAt: ''
-      };
+      let busState = { dir0: [], dir1: [], error: '', loading: false, fetchedAt: 0, updatedAt: '' };
 
       // Elements
       const viewport = document.getElementById('viewport');
@@ -1292,17 +1203,14 @@
       const hourlyGrid = document.getElementById('hourlyGrid');
       const busHeaderTitle = document.getElementById('busHeaderTitle');
       const busArea = document.getElementById('busArea');
+      const pauseBar = document.getElementById('pauseBar');
+      const pauseText = document.getElementById('pauseText');
       const busFooterHint = document.getElementById('busFooterHint');
-      const idleBarWx = document.getElementById('idleBarWx');
-      const idleBarBus = document.getElementById('idleBarBus');
-      const idleTextWx = document.getElementById('idleTextWx');
-      const idleTextBus = document.getElementById('idleTextBus');
       const sleepOverlay = document.getElementById('sleepOverlay');
       const sleepTinyTime = document.getElementById('sleepTinyTime');
       const nightDimBtn = document.getElementById('nightDimBtn');
       const settingsModal = document.getElementById('settingsModal');
       const toastEl = document.getElementById('toast');
-      const simRainBtn = document.getElementById('simRainBtn');
 
       function loadConfig() {
         try {
@@ -1323,27 +1231,6 @@
         toastEl.classList.add('show');
         clearTimeout(showToast._t);
         showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
-      }
-
-      function getEffectiveDate() {
-        const now = new Date();
-        if (simTime === 'real') return now;
-        const fake = new Date(now.getTime());
-        let timePart = simTime;
-        if (simTime.startsWith('mon-')) {
-          timePart = simTime.slice(4);
-          // Shift to Monday (day 1)
-          const diff = (1 - fake.getDay() + 7) % 7;
-          fake.setDate(fake.getDate() + diff);
-        } else if (simTime.startsWith('sat-')) {
-          timePart = simTime.slice(4);
-          // Shift to Saturday (day 6)
-          const diff = (6 - fake.getDay() + 7) % 7;
-          fake.setDate(fake.getDate() + diff);
-        }
-        const [hh, mm] = timePart.split(':').map(Number);
-        fake.setHours(hh, mm, now.getSeconds(), 0);
-        return fake;
       }
 
       function isWeekday(d) {
@@ -1379,55 +1266,14 @@
         document.querySelectorAll('.pager-dot').forEach((el, i) => {
           el.classList.toggle('active', i === currentPage);
         });
-        if (currentPage === 0) {
-          stopIdleTimer();
-        } else {
-          resetIdleTimer();
-          if (currentPage === 1 && Date.now() - lastWxTryAt > 3600000) refreshWeather();
-          if (currentPage === 2) {
-            fetchBusIfNeeded();
-          }
+        if (currentPage === 2) {
+          lastBusTouchAt = Date.now();
+          fetchBusIfNeeded();
         }
-      }
-
-      function stopIdleTimer() {
-        if (idleTimer) {
-          clearInterval(idleTimer);
-          idleTimer = null;
-        }
-      }
-
-      function resetIdleTimer() {
-        idleRemaining = Math.max(10, Number(config.idleSeconds) || 30);
-        updateIdleUI();
-        if (currentPage === 0) return;
-        if (!idleTimer) {
-          idleTimer = setInterval(() => {
-            if (currentPage === 0 || settingsModal.classList.contains('open')) return;
-            idleRemaining -= 0.25;
-            if (idleRemaining <= 0) {
-              idleRemaining = 0;
-              updateIdleUI();
-              setPage(0);
-              return;
-            }
-            updateIdleUI();
-          }, 250);
-        }
-      }
-
-      function updateIdleUI() {
-        const total = Math.max(10, Number(config.idleSeconds) || 30);
-        const ratio = Math.max(0, Math.min(1, idleRemaining / total));
-        const txt = `${Math.ceil(idleRemaining)}s`;
-        idleBarWx.style.transform = `scaleX(${ratio})`;
-        idleBarBus.style.transform = `scaleX(${ratio})`;
-        idleTextWx.textContent = txt;
-        idleTextBus.textContent = txt;
       }
 
       function renderClock() {
-        const d = getEffectiveDate();
+        const d = new Date();
         clockHHMM.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
         clockSec.textContent = pad2(d.getSeconds());
         clockDate.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`;
@@ -1440,19 +1286,19 @@
           ? `${config.stopName} · 可查詢`
           : (isWeekday(d) ? `公車 ${config.busStart}–${config.busEnd}` : '假日無公車排程');
 
-        const showRain = forceRainAlert ||
-          (morningRainAlert.willRain && morningRainAlert.targetDate === morningTargetKey(d));
+        const showRain = morningRainAlert.willRain && morningRainAlert.targetDate === morningTargetKey(d);
         rainAlertBanner.classList.toggle('show', showRain);
 
         const inActive = isDisplayWindowActive(d);
         const tempAwake = Date.now() < sleepTempWakeUntil;
-        const shouldSleep = !inActive && !tempAwake && !settingsModal.classList.contains('open');
+        if (!busOn || currentPage !== 2) busAwake = false;
+        else if (tempAwake) busAwake = true;
+        const shouldSleep = !inActive && !tempAwake && !busAwake && !settingsModal.classList.contains('open');
         sleepOverlay.classList.toggle('active', shouldSleep);
         sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())} · 休眠中（${config.displayStart} 喚醒）`;
 
-        // 測試時間 2 分鐘後自動還原，避免看板停在錯誤時間
-        if (simTime !== 'real' && Date.now() - simSetAt > 120000) setSimTime('real');
-        checkNightlyWeather();
+        busTick(busOn, shouldSleep);
+        checkWeather();
       }
 
       // 8 個位置、每分鐘換一個，避免 OLED 長時間點亮同一批像素
@@ -1493,13 +1339,40 @@
         document.addEventListener('click', enterFullscreen);
       }
 
-      // 每日 22:00 更新；錯過、失敗或從未成功時，每 5 分鐘補抓一次
-      function checkNightlyWeather() {
+      // 停在公車頁時每分鐘更新；10 分鐘沒觸控就暫停，以節省 TDX 額度
+      const BUS_PAUSE_MS = 600000;
+      function isBusPaused() { return Date.now() - lastBusTouchAt >= BUS_PAUSE_MS; }
+
+      function busTick(active, sleeping) {
+        if (active !== busWasActive) {
+          busWasActive = active;
+          renderBus();
+        }
+        const left = currentPage === 2 && active && hasTdxKeys()
+          ? Math.max(0, BUS_PAUSE_MS - (Date.now() - lastBusTouchAt)) : 0;
+        const sec = Math.ceil(left / 1000);
+        pauseBar.style.transform = `scaleX(${left / BUS_PAUSE_MS})`;
+        pauseText.textContent = sec > 0 ? `${Math.floor(sec / 60)}:${pad2(sec % 60)}` : '';
+
+        if (currentPage !== 2 || !active || sleeping || document.hidden || !hasTdxKeys()) return;
+        if (isBusPaused()) {
+          if (!busArea.querySelector('.bus-stale')) renderBus();
+        } else if (Date.now() - lastBusFetchAtMs >= 60000) {
+          fetchBusIfNeeded();
+        }
+      }
+
+      function hasTdxKeys() { return Boolean(config.tdxId.trim() && config.tdxSecret.trim()); }
+      function isBusStale() { return busState.fetchedAt > 0 && Date.now() - busState.fetchedAt > 180000; }
+
+      // 每小時更新，並在 22:00 準時更新明晨預報；失敗時每 5 分鐘補抓一次
+      function checkWeather() {
         const now = new Date();
         if (Date.now() - lastWxTryAt < 300000) return;
         const due = new Date(now.getTime());
         due.setHours(22, 0, 0, 0);
-        if (lastWxOkAt === 0 || (now >= due && lastWxOkAt < due.getTime())) refreshWeather();
+        const hourly = Date.now() - lastWxOkAt >= 3600000;
+        if (hourly || (now >= due && lastWxOkAt < due.getTime())) refreshWeather();
       }
 
       function renderWeather() {
@@ -1532,8 +1405,7 @@
           return `<div class="bus-sleep-sub" style="padding:18px 0;text-align:center;">暫無即時班次</div>`;
         }
         return items.map(b => {
-          const sec = b.etaMin !== undefined ? b.etaMin * 60 : b.etaSec;
-          const min = sec === null ? null : Math.floor(sec / 60);
+          const min = b.etaSec === null ? null : Math.floor(b.etaSec / 60);
           const cls = min === null ? 'off' : min <= 4 ? 'soon' : min <= 10 ? 'mid' : 'later';
           const etaLabel = min === null ? b.status : min < 1 ? '進站中' : `${min} 分`;
           return (
@@ -1548,7 +1420,7 @@
 
       function renderBus() {
         busHeaderTitle.textContent = `${config.stopName} · 雙向公車`;
-        const d = getEffectiveDate();
+        const d = new Date();
         if (!isBusWindowActive(d)) {
           const weekend = !isWeekday(d);
           busArea.innerHTML = (
@@ -1561,6 +1433,18 @@
           return;
         }
 
+        if (!hasTdxKeys()) {
+          busArea.innerHTML = `<div class="bus-sleep-full"><div class="bus-sleep-title">尚未設定 TDX 金鑰</div><div class="bus-sleep-sub">點右上角 ⚙ 填入 Client ID 與 Client Secret</div></div>`;
+          busFooterHint.textContent = '';
+          return;
+        }
+
+        if (isBusPaused() || (!busInFlight && isBusStale())) {
+          busArea.innerHTML = `<div class="bus-sleep-full bus-stale"><div class="bus-sleep-title">已暫停更新</div><div class="bus-sleep-sub">輕點畫面，查詢最新到站時間</div></div>`;
+          busFooterHint.textContent = busState.updatedAt ? `上次更新 ${busState.updatedAt}` : '';
+          return;
+        }
+
         if (busState.loading) {
           busArea.innerHTML = `<div class="bus-sleep-full"><div class="bus-sleep-title">查詢中…</div></div>`;
           busFooterHint.textContent = '正在向 TDX 查詢';
@@ -1568,7 +1452,7 @@
         }
 
         if (busState.error) {
-          busFooterHint.textContent = '20 秒後重新滑入可再試';
+          busFooterHint.textContent = '20 秒後輕點畫面可再試';
           busArea.innerHTML = (
             `<div class="bus-sleep-full">` +
               `<div class="bus-sleep-title">暫時無法取得公車資料</div>` +
@@ -1581,18 +1465,16 @@
         busArea.innerHTML = (
           `<div class="bus-grid">` +
             `<div class="dir-card dir-out">` +
-              `<div class="dir-head"><span>去程（往市區方向）</span><span>${busState.isDemo ? '示範' : busState.dir0.length + ' 條'}</span></div>` +
+              `<div class="dir-head"><span>去程（往市區方向）</span><span>${busState.dir0.length} 條</span></div>` +
               `<div class="dir-list">${renderBusRows(busState.dir0)}</div>` +
             `</div>` +
             `<div class="dir-card dir-in">` +
-              `<div class="dir-head"><span>返程（往內湖／南港）</span><span>${busState.isDemo ? '示範' : busState.dir1.length + ' 條'}</span></div>` +
+              `<div class="dir-head"><span>返程（往內湖／南港）</span><span>${busState.dir1.length} 條</span></div>` +
               `<div class="dir-list">${renderBusRows(busState.dir1)}</div>` +
             `</div>` +
           `</div>`
         );
-        busFooterHint.textContent = busState.isDemo
-          ? '示範路線（填入 TDX 金鑰後自動帶入全站路線）'
-          : `TDX 即時更新 ${busState.updatedAt}`;
+        busFooterHint.textContent = `TDX 即時更新 ${busState.updatedAt}`;
       }
 
       // 氣象署時間可能帶或不帶時區，統一轉成毫秒
@@ -1731,9 +1613,10 @@
           await fetchOpenMeteo(cwaNote);
           lastWxOkAt = Date.now();
         } catch (e) {
+          if (!lastWxOkAt) wxState.desc = '暫無資料';
           wxState.source = lastWxOkAt
             ? `更新失敗，沿用 ${pad2(new Date(lastWxOkAt).getHours())}:${pad2(new Date(lastWxOkAt).getMinutes())} 的預報`
-            : '示範資料（無法連線，非真實預報）';
+            : '無法取得預報，5 分鐘後重試';
         }
         renderWeather();
         renderClock();
@@ -1907,21 +1790,12 @@
 
       // 只有在平日查詢時段且停在第三頁時才會送出請求
       async function fetchBusIfNeeded() {
-        if (!isBusWindowActive(getEffectiveDate()) || currentPage !== 2) {
+        if (!isBusWindowActive(new Date()) || currentPage !== 2) {
           renderBus();
           return;
         }
 
-        if (!config.tdxId.trim() || !config.tdxSecret.trim()) {
-          busState = {
-            dir0: DEMO_BUS_BY_DIR.dir0.map(x => ({ ...x })),
-            dir1: DEMO_BUS_BY_DIR.dir1.map(x => ({ ...x })),
-            error: '',
-            isDemo: true,
-            loading: false,
-            fetchedAt: 0,
-            updatedAt: ''
-          };
+        if (!hasTdxKeys()) {
           renderBus();
           return;
         }
@@ -1934,8 +1808,8 @@
         busInFlight = true;
         lastBusFetchAtMs = Date.now();
         // 太舊的倒數不再顯示，以免誤導
-        if (busState.isDemo || busState.error || Date.now() - busState.fetchedAt > 60000) {
-          busState = { dir0: [], dir1: [], error: '', isDemo: false, loading: true, fetchedAt: 0, updatedAt: '' };
+        if (busState.error || Date.now() - busState.fetchedAt > 180000) {
+          busState = { dir0: [], dir1: [], error: '', loading: true, fetchedAt: 0, updatedAt: '' };
         }
         renderBus();
 
@@ -1957,7 +1831,7 @@
           busState = {
             ...buildBusColumns(list, routes),
             error: list.length ? '' : `TDX 查無「${stop}」站牌，請確認站名`,
-            isDemo: false,
+           
             loading: false,
             fetchedAt: Date.now(),
             updatedAt: `${pad2(now.getHours())}:${pad2(now.getMinutes())}${routeNote}`
@@ -1965,7 +1839,7 @@
         } catch (err) {
           const offline = err instanceof TypeError || err.name === 'AbortError';
           busState = {
-            dir0: [], dir1: [], isDemo: false, loading: false, fetchedAt: 0, updatedAt: '',
+            dir0: [], dir1: [], loading: false, fetchedAt: 0, updatedAt: '',
             error: offline ? '無法連線到 TDX，請檢查網路' : err.message
           };
         } finally {
@@ -1989,7 +1863,6 @@
         deltaX = 0;
         dragging = true;
         track.classList.add('dragging');
-        if (currentPage > 0) resetIdleTimer();
       }
 
       function onMove(x, y) {
@@ -2032,9 +1905,12 @@
       window.addEventListener('mousemove', e => { if (dragging) onMove(e.clientX, e.clientY); });
       window.addEventListener('mouseup', onEnd);
 
-      // Reset idle on taps in Page 2 & 3
-      document.querySelector('.wx-page').addEventListener('click', () => { if (currentPage === 1) resetIdleTimer(); });
-      document.querySelector('.bus-page').addEventListener('click', () => { if (currentPage === 2) resetIdleTimer(); });
+      // 輕點公車頁：恢復每分鐘更新，並立即查詢（20 秒內不重複）
+      document.querySelector('.bus-page').addEventListener('click', () => {
+        if (currentPage !== 2) return;
+        lastBusTouchAt = Date.now();
+        fetchBusIfNeeded();
+      });
 
       // Navigation buttons
       document.getElementById('toWxBtn').addEventListener('click', () => setPage(1));
@@ -2042,7 +1918,6 @@
       document.getElementById('wxBackClock').addEventListener('click', () => setPage(0));
       document.getElementById('wxToBus').addEventListener('click', () => setPage(2));
       document.getElementById('busBackWx').addEventListener('click', () => setPage(1));
-      document.getElementById('busHomeBtn').addEventListener('click', () => setPage(0));
 
       nightDimBtn.addEventListener('click', () => {
         nightDimOn = !nightDimOn;
@@ -2052,35 +1927,9 @@
 
       sleepOverlay.addEventListener('click', () => {
         sleepTempWakeUntil = Date.now() + 30000;
+        lastBusTouchAt = Date.now();
         renderClock();
         showToast('已暫時喚醒 30 秒');
-      });
-
-      simRainBtn.addEventListener('click', () => {
-        forceRainAlert = !forceRainAlert;
-        simRainBtn.classList.toggle('active', forceRainAlert);
-        renderClock();
-        showToast(forceRainAlert ? '已模擬「明日早晨有雨」' : '已關閉模擬');
-      });
-
-      function setSimTime(value) {
-        simTime = value;
-        simSetAt = Date.now();
-        sleepTempWakeUntil = 0;
-        document.querySelectorAll('.sim-btn[data-sim]').forEach(b => {
-          b.classList.toggle('active', b.getAttribute('data-sim') === value);
-        });
-        renderClock();
-        fetchBusIfNeeded();
-      }
-
-      document.querySelectorAll('.sim-btn[data-sim]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const value = btn.getAttribute('data-sim');
-          setSimTime(value);
-          if (value === '22:00') refreshWeather();
-          if (currentPage > 0) resetIdleTimer();
-        });
       });
 
       // Settings modal
@@ -2091,7 +1940,6 @@
       const cfgStopName = document.getElementById('cfgStopName');
       const cfgRainThreshold = document.getElementById('cfgRainThreshold');
       const cfgCity = document.getElementById('cfgCity');
-      const cfgIdleSec = document.getElementById('cfgIdleSec');
       const cfgDimRange = document.getElementById('cfgDimRange');
       const cfgDimLabel = document.getElementById('cfgDimLabel');
       const cfgDistrict = document.getElementById('cfgDistrict');
@@ -2107,7 +1955,6 @@
         cfgStopName.value = config.stopName;
         cfgRainThreshold.value = String(config.rainThreshold);
         cfgCity.value = config.city;
-        cfgIdleSec.value = String(config.idleSeconds);
         cfgDimRange.value = String(config.dimPercent);
         cfgDimLabel.textContent = `${config.dimPercent}%`;
         cfgDistrict.value = config.district || '內湖區';
@@ -2121,7 +1968,6 @@
         settingsModal.classList.remove('open');
         applyDim();
         renderClock();
-        if (currentPage > 0) resetIdleTimer();
       }
 
       document.getElementById('openSettingsClock').addEventListener('click', openSettings);
@@ -2152,15 +1998,14 @@
           city: cfgCity.value,
           district: cfgDistrict.value || '內湖區',
           cwaKey: cfgCwaKey.value.trim(),
-          idleSeconds: Math.max(10, Math.min(180, Number(cfgIdleSec.value) || 30)),
           dimPercent: Number(cfgDimRange.value) || 0,
           tdxId: cfgTdxId.value.trim(),
           tdxSecret: cfgTdxSecret.value.trim()
         };
         saveConfig();
         applyDim();
-        renderClock();
         applyNewConfig();
+        renderClock();
         closeSettings();
         showToast('設定已儲存');
       });
@@ -2170,8 +2015,8 @@
         saveConfig();
         nightDimOn = false;
         applyDim();
-        renderClock();
         applyNewConfig();
+        renderClock();
         closeSettings();
         showToast('已重設預設值');
       });
