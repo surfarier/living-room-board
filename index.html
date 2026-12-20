@@ -370,58 +370,29 @@
       background: #d6d6d6;
     }
 
-    /* Blue misty rain warning with subtle condensation sheen */
+    /* 雨天提示：機場指標牌 */
     .rain-alert-banner {
       position: absolute;
       bottom: max(12px, var(--safe-b));
       left: 50%;
       transform: translateX(-50%);
-      white-space: nowrap;
       display: none;
       align-items: center;
-      gap: 8px;
-      padding: 7px 18px;
-      border-radius: 999px;
-      overflow: hidden;
-      background:
-        radial-gradient(circle at 18% 30%, rgba(224, 244, 255, 0.34) 0%, rgba(224, 244, 255, 0) 24%),
-        radial-gradient(circle at 76% 68%, rgba(210, 238, 255, 0.28) 0%, rgba(210, 238, 255, 0) 22%),
-        radial-gradient(circle at 52% 20%, rgba(190, 226, 252, 0.22) 0%, rgba(190, 226, 252, 0) 28%),
-        linear-gradient(135deg, rgba(64, 128, 178, 0.36) 0%, rgba(102, 168, 214, 0.24) 55%, rgba(56, 114, 162, 0.32) 100%);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(146, 204, 242, 0.58);
-      box-shadow:
-        inset 0 1px 0 rgba(226, 245, 255, 0.42),
-        inset 0 -6px 14px rgba(56, 116, 168, 0.22),
-        0 0 22px rgba(102, 174, 224, 0.28);
-      color: #dff2ff;
-      font-size: 16px;
-      font-weight: 500;
-      letter-spacing: 0.14em;
+      gap: 10px;
+      height: 38px;
+      padding: 0 14px 0 4px;
+      border-radius: 4px;
+      background: #1f74d1;
+      color: #ffffff;
+      white-space: nowrap;
+      font-family: "Helvetica Neue", Roboto, "PingFang TC", "Noto Sans TC", sans-serif;
     }
-
-    .rain-alert-banner::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(105deg, transparent 22%, rgba(226, 245, 255, 0.26) 48%, transparent 72%);
-      transform: translateX(-100%);
-      pointer-events: none;
-    }
-    .rain-alert-banner.sheen::before { animation: mistDrift 4.6s ease-in-out; }
-
-    .rain-alert-banner.show {
-      display: inline-flex;
-    }
+    .rain-alert-banner.show { display: flex; }
+    .rain-alert-banner svg { width: 30px; height: 30px; border-radius: 3px; background: #ffffff; color: #1f74d1; }
+    .rain-alert-banner b { font-size: 24px; line-height: 1; font-weight: 700; letter-spacing: 0.04em; }
+    .rain-alert-banner span { font-size: 13px; font-weight: 500; }
 
     .rain-alert-banner.show ~ .swipe-hint { display: none; }
-
-    @keyframes mistDrift {
-      0% { transform: translateX(-105%); opacity: 0.25; }
-      50% { transform: translateX(105%); opacity: 0.7; }
-      100% { transform: translateX(105%); opacity: 0; }
-    }
 
     .swipe-hint {
       position: absolute;
@@ -456,7 +427,7 @@
       padding-top: 9px;
     }
 
-    .hour-slot { --day: #a6d3ee; --night: #8f8ac4; position: relative; min-width: 0; min-height: 0; }
+    .hour-slot { --day: #ffd21f; --night: #1f74d1; /* 機場指標黃／藍 */ position: relative; min-width: 0; min-height: 0; }
 
     /* 整張卡片就是一片翻牌；日夜底色跟著牌面一起翻 */
     .flap.hour-cell {
@@ -516,14 +487,18 @@
       top: -10px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 2px 11px;
-      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 10px 2px 8px;
+      border-radius: 4px;
       background: var(--night);
       font: 700 17px/1.15 "Roboto Condensed", sans-serif-condensed, "HelveticaNeue-CondensedBold", "Helvetica Neue", sans-serif;
       letter-spacing: 0.04em;
-      color: #000000;
+      color: #ffffff;
     }
-    .h-time.day { background: var(--day); }
+    .h-time.day { background: var(--day); color: #000000; }
+    .h-time svg { width: 15px; height: 15px; }
 
     .h-icon { grid-area: icon; align-self: end; width: 54px; height: 54px; margin-bottom: 5px; }
     .h-icon svg { display: block; }
@@ -718,6 +693,8 @@
     }
 
     .sleep-overlay.active { display: flex; }
+    .sleep-overlay > div { transition: opacity 1.5s ease; }
+    .sleep-overlay.dark > div { opacity: 0; }
 
     .sleep-tiny-time {
       font-family: "Roboto Condensed", sans-serif-condensed, "HelveticaNeue-CondensedBold", "Helvetica Neue", sans-serif;
@@ -774,13 +751,14 @@
     .modal-backdrop.open { display: flex; }
 
     .modal {
-      width: min(560px, 100%);
+      width: min(600px, 100%);
       max-height: 92vh;
       overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 16px 18px;
+      padding: 16px 18px 0;
+      scrollbar-width: none;
       color: var(--text);
     }
 
@@ -833,6 +811,20 @@
       outline: none;
     }
 
+    .time-set {
+      gap: 8px;
+      padding: 10px 12px 12px;
+      border: 1px solid #ffd21f;
+      border-radius: 6px;
+    }
+    .time-set-title { font-size: 15px; font-weight: 700; color: #ffd21f; }
+    .time-set-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .time-set-row label { font-size: 14px; color: var(--text); }
+    .time-set-row .btn { font-size: 14px; }
+    .time-set-sum { font-size: 13px; color: var(--text-muted); }
+    .field input[type="time"] { color-scheme: dark; }
+    .field .time-set-row input[type="time"] { width: 148px; padding: 6px 8px; font-family: inherit; font-size: 17px; font-weight: 600; }
+
     .field input.key-input {
       font-family: Menlo, "Roboto Mono", monospace;
       font-size: 14px;
@@ -863,7 +855,12 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      margin-top: 12px;
+      position: sticky;
+      bottom: 0;
+      margin: 12px -18px 0;
+      padding: 10px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
     }
 
     .btn {
@@ -973,7 +970,7 @@
           </div>
         </div>
 
-        <div class="rain-alert-banner" id="rainAlertBanner">明日早晨有雨</div>
+        <div class="rain-alert-banner" id="rainAlertBanner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9Z" fill="currentColor"/><path d="M12 2.2v1.6M12 12v6.6a2.2 2.2 0 0 1-4.4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><b id="rainAlertText">明日早晨有雨</b><span id="rainAlertEn">Rain tomorrow morning</span></div>
         <button class="swipe-hint" id="toWxBtn" type="button">左滑：逐 3 小時天氣 →</button>
       </section>
 
@@ -1041,13 +1038,17 @@
         <button class="icon-btn" id="closeSettingsBtn" type="button" title="關閉">✕</button>
       </div>
       <div class="form-grid">
-        <div class="field">
-          <label for="cfgDisplayStart">常亮開始（預設 18:00）</label>
-          <input id="cfgDisplayStart" type="time" value="18:00" />
-        </div>
-        <div class="field">
-          <label for="cfgDisplayEnd">休眠時間（預設 00:30 / 24:30）</label>
-          <input id="cfgDisplayEnd" type="time" value="00:30" />
+        <div class="field full time-set">
+          <div class="time-set-title">螢幕常亮時間</div>
+          <div class="time-set-row">
+            <label for="cfgDisplayStart">亮起</label>
+            <input id="cfgDisplayStart" type="time" value="18:00" />
+            <label for="cfgDisplayEnd">休眠</label>
+            <input id="cfgDisplayEnd" type="time" value="00:30" />
+            <button class="btn" type="button" data-display="18:00,00:30">晚上</button>
+            <button class="btn" type="button" data-display="00:00,00:00">整天</button>
+          </div>
+          <div class="time-set-sum" id="displaySummary"></div>
         </div>
         <div class="field">
           <label for="cfgBusStart">公車查詢開始（預設 07:00）</label>
@@ -1233,8 +1234,8 @@
       let config = loadConfig();
       let currentPage = 0; // 0: Time, 1: 24h Weather, 2: 南京舊宗路口 Bus
       let nightDimOn = false;
-      let lastSheenMinute = '';
       let sleepTempWakeUntil = 0;
+      let sleepSince = 0;
       let lastWxOkAt = 0;       // 最近一次成功取得天氣
       let lastWxTryAt = 0;
       let wxInFlight = null;
@@ -1263,6 +1264,8 @@
       const clockBusDot = document.getElementById('clockBusDot');
       const clockBusStatusText = document.getElementById('clockBusStatusText');
       const rainAlertBanner = document.getElementById('rainAlertBanner');
+      const rainAlertText = document.getElementById('rainAlertText');
+      const rainAlertEn = document.getElementById('rainAlertEn');
       const wxHeaderTitle = document.getElementById('wxHeaderTitle');
       const hourlyGrid = document.getElementById('hourlyGrid');
       const busHeaderTitle = document.getElementById('busHeaderTitle');
@@ -1307,6 +1310,7 @@
         const cur = d.getHours() * 60 + d.getMinutes();
         const sMin = timeStrToMinutes(config.displayStart || '18:00');
         const eMin = timeStrToMinutes(config.displayEnd || '00:30');
+        if (sMin === eMin) return true; // 兩個時間相同 = 整天常亮
         return sMin <= eMin ? (cur >= sMin && cur < eMin) : (cur >= sMin || cur < eMin);
       }
 
@@ -1371,6 +1375,9 @@
 
         const showRain = morningRainAlert.willRain && morningRainAlert.targetDate === morningTargetKey(d);
         rainAlertBanner.classList.toggle('show', showRain);
+        const sameDay = d.getHours() < 5; // 過了午夜，指的就是今天早上
+        rainAlertText.textContent = sameDay ? '今日早晨有雨' : '明日早晨有雨';
+        rainAlertEn.textContent = sameDay ? 'Rain this morning' : 'Rain tomorrow morning';
 
         const inActive = isDisplayWindowActive(d);
         const tempAwake = Date.now() < sleepTempWakeUntil;
@@ -1378,21 +1385,15 @@
         else if (tempAwake) busAwake = true;
         const shouldSleep = !inActive && !tempAwake && !busAwake && !settingsModal.classList.contains('open');
         sleepOverlay.classList.toggle('active', shouldSleep);
-
-        // 雨天提示的反光每分鐘掃一次，休眠時不跑
-        if (mm !== lastSheenMinute) {
-          lastSheenMinute = mm;
-          rainAlertBanner.classList.remove('sheen');
-          if (showRain && !shouldSleep && currentPage === 0) {
-            void rainAlertBanner.offsetWidth;
-            rainAlertBanner.classList.add('sheen');
-          }
-        }
+        // 進入休眠先顯示 10 秒說明，之後全黑（OLED 像素不發光）
+        if (!shouldSleep) sleepSince = 0;
+        else if (!sleepSince) sleepSince = Date.now();
+        sleepOverlay.classList.toggle('dark', shouldSleep && Date.now() - sleepSince >= 10000);
         sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
         sleepState.textContent = `休眠中 · ${config.displayStart} 喚醒`;
 
         busTick(busOn, shouldSleep);
-        checkWeather();
+        if (!shouldSleep) checkWeather(); // 休眠時不抓，亮起時若過期會立刻更新
       }
 
       // 8 個位置、每分鐘換一個，避免 OLED 長時間點亮同一批像素
@@ -1588,6 +1589,10 @@
           Array.from(text).map((c, i) => flapHtml(c, '', `t${i}`)).join('')}</div>`;
       }
 
+      // 時間牌上的日夜圖示
+      const SUN = '<svg viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.2v1.2M8 13.6v1.2M1.2 8h1.2M13.6 8h1.2M3.2 3.2l.8.8M12 12l.8.8M3.2 12.8l.8-.8M12 4l.8-.8"/></svg>';
+      const MOON = '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M13.8 10.2A6.3 6.3 0 0 1 5.8 2.2a6.3 6.3 0 1 0 8 8Z"/></svg>';
+
       function renderWeather() {
         wxHeaderTitle.textContent = `未來 24 小時（逐 3 小時）· ${wxState.place || config.city}`;
 
@@ -1606,7 +1611,7 @@
             `<div class="hour-slot">` +
               flapHtml(JSON.stringify(face), 'hour-cell', `w${i}`,
                 `${h.label} ${h.cond} ${face.temp}度 降雨機率 ${face.pop}`) +
-              `<span class="h-time${face.day ? ' day' : ''}" aria-hidden="true">${escapeHtml(h.label)}</span>` +
+              `<span class="h-time${face.day ? ' day' : ''}" aria-hidden="true">${face.day ? SUN : MOON}${escapeHtml(h.label)}</span>` +
             `</div>`
           );
         }).join(''), currentPage === 1);
@@ -2183,9 +2188,29 @@
       const cfgTdxId = document.getElementById('cfgTdxId');
       const cfgTdxSecret = document.getElementById('cfgTdxSecret');
 
+      // 即時說明目前選的常亮時段
+      function updateDisplaySummary() {
+        const a = cfgDisplayStart.value;
+        const b = cfgDisplayEnd.value;
+        const el = document.getElementById('displaySummary');
+        if (!a || !b) { el.textContent = '請選擇亮起和休眠的時間'; return; }
+        const s = timeStrToMinutes(a);
+        const e = timeStrToMinutes(b);
+        if (s === e) { el.textContent = '整天常亮，不休眠（螢幕和電池耗損較大）'; return; }
+        const len = (e - s + 1440) % 1440;
+        const dur = `${Math.floor(len / 60)} 小時${len % 60 ? ` ${len % 60} 分` : ''}`;
+        el.textContent = `每天 ${a} 亮起，${e < s ? '隔天 ' : ''}${b} 休眠，共亮 ${dur}，其餘時間全黑`;
+      }
+      [cfgDisplayStart, cfgDisplayEnd].forEach(el => el.addEventListener('input', updateDisplaySummary));
+      document.querySelectorAll('[data-display]').forEach(btn => btn.addEventListener('click', () => {
+        [cfgDisplayStart.value, cfgDisplayEnd.value] = btn.dataset.display.split(',');
+        updateDisplaySummary();
+      }));
+
       function openSettings() {
         cfgDisplayStart.value = config.displayStart;
         cfgDisplayEnd.value = config.displayEnd;
+        updateDisplaySummary();
         cfgBusStart.value = config.busStart;
         cfgBusEnd.value = config.busEnd;
         cfgStopName.value = config.stopName;
