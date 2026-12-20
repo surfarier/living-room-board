@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="客廳看板" />
+  <meta name="theme-color" content="#181715" />
+  <title>客廳電子看板 — 無印極簡三頁版</title>
+  <style>
+    :root {
+      --bg: #181715;
+      --bg-clock: #161513;
+      --surface: #201f1c;
+      --surface-2: #272521;
+      --border: #36332e;
+      --text: #efece6;
+      --text-muted: #9e998e;
+      --text-dim: #6f6b62;
+      --kraft: #b8a68e;
+      --muji-red: #b84a45;
+      --muji-red-soft: rgba(184, 74, 69, 0.16);
+      --green: #7da688;
+      --dim-opacity: 0;
+      --safe-l: env(safe-area-inset-left, 0px);
+      --safe-r: env(safe-area-inset-right, 0px);
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .track {
+      display: flex;
+      width: 300%;
+      height: 100%;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .track.dragging {
+      transition: none;
+    }
+
+    .page {
+      position: relative;
+      width: 33.333333%;
+      height: 100%;
+      flex-shrink: 0;
+      padding: max(8px, var(--safe-t)) max(14px, var(--safe-r)) max(8px, var(--safe-b)) max(14px, var(--safe-l));
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dim-layer {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      opacity: var(--dim-opacity);
+      pointer-events: none;
+      z-index: 90;
+      transition: opacity 0.25s ease;
+    }
+
+    .idle-bar-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(239, 236, 230, 0.06);
+      z-index: 10;
+    }
+
+    .idle-bar {
+      height: 100%;
+      width: 100%;
+      background: var(--kraft);
+      transform-origin: left center;
+      transition: transform 0.2s linear;
+    }
+
+    /* Shared subtle header & pager */
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 32px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nav-btn:active {
+      background: var(--surface-2);
+    }
+
+    .header-title {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .icon-btn:active,
+    .icon-btn.is-on {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .pager-dots {
+      position: fixed;
+      bottom: max(12px, var(--safe-b));
+      right: max(18px, var(--safe-r));
+      display: flex;
+      gap: 5px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .pager-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(239, 236, 230, 0.2);
+      transition: all 0.2s ease;
+    }
+
+    .pager-dot.active {
+      width: 14px;
+      border-radius: 999px;
+      background: var(--kraft);
+    }
+
+    /* Page 1: Quiet MUJI Clock */
+    .clock-page {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: var(--bg-clock);
+    }
+
+    .clock-top-actions {
+      position: absolute;
+      top: max(14px, var(--safe-t));
+      left: max(20px, var(--safe-l));
+      right: max(20px, var(--safe-r));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .dot.active { background: var(--green); }
+
+    .clock-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .clock-date {
+      font-size: clamp(16px, 3vw, 22px);
+      font-weight: 400;
+      color: var(--text-muted);
+      letter-spacing: 0.12em;
+    }
+
+    .clock-time-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+      line-height: 0.9;
+    }
+
+    .clock-hhmm {
+      font-size: clamp(92px, 26vw, 190px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .clock-sec {
+      font-size: clamp(26px, 5vw, 44px);
+      font-weight: 500;
+      color: var(--text-dim);
+      min-width: 1.35em;
+      text-align: left;
+    }
+
+    /* Blue misty rain warning with subtle condensation sheen */
+    .rain-alert-banner {
+      position: relative;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 30%, rgba(224, 244, 255, 0.34) 0%, rgba(224, 244, 255, 0) 24%),
+        radial-gradient(circle at 76% 68%, rgba(210, 238, 255, 0.28) 0%, rgba(210, 238, 255, 0) 22%),
+        radial-gradient(circle at 52% 20%, rgba(190, 226, 252, 0.22) 0%, rgba(190, 226, 252, 0) 28%),
+        linear-gradient(135deg, rgba(64, 128, 178, 0.36) 0%, rgba(102, 168, 214, 0.24) 55%, rgba(56, 114, 162, 0.32) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(146, 204, 242, 0.58);
+      box-shadow:
+        inset 0 1px 0 rgba(226, 245, 255, 0.42),
+        inset 0 -6px 14px rgba(56, 116, 168, 0.22),
+        0 0 22px rgba(102, 174, 224, 0.28);
+      color: #dff2ff;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+    }
+
+    .rain-alert-banner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 22%, rgba(226, 245, 255, 0.26) 48%, transparent 72%);
+      transform: translateX(-100%);
+      animation: mistDrift 4.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .rain-alert-banner.show {
+      display: inline-flex;
+    }
+
+    @keyframes mistDrift {
+      0% { transform: translateX(-105%); opacity: 0.25; }
+      50% { transform: translateX(105%); opacity: 0.7; }
+      100% { transform: translateX(105%); opacity: 0; }
+    }
+
+    .swipe-hint {
+      position: absolute;
+      bottom: max(12px, var(--safe-b));
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      padding: 4px 10px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    /* Page 2: 24-Hour Weather Forecast */
+    .wx-page {
+      gap: 10px;
+      background: var(--bg);
+    }
+
+    .wx-summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+    }
+
+    .wx-now-left {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .wx-now-temp {
+      font-size: clamp(28px, 5vw, 38px);
+      font-weight: 300;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wx-now-desc {
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .wx-now-range {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wx-source-note {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: right;
+    }
+
+    .hourly-scroll {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .hour-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-evenly;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      min-height: 0;
+    }
+
+    .hour-cell.rainy {
+      border-color: rgba(132, 188, 224, 0.48);
+      background: rgba(84, 152, 206, 0.11);
+    }
+
+    .h-time {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .wx-icon-main {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .h-icon {
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 1px 0;
+    }
+
+    .h-cond {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .h-temp {
+      font-size: clamp(22px, 4.2vw, 30px);
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.05;
+    }
+
+    .h-pop {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .hour-cell.rainy .h-pop {
+      color: #a9d6f5;
+      font-weight: 500;
+    }
+
+    /* Page 3: 南京舊宗路口 Both Directions */
+    .bus-page {
+      gap: 10px;
+      background: var(--bg);
+    }
+
+    .bus-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .dir-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .dir-card.dir-out {
+      background: #1b242c;
+      border-color: #314251;
+    }
+
+    .dir-card.dir-out .dir-head {
+      color: #b7cede;
+      border-bottom-color: rgba(132, 176, 208, 0.2);
+    }
+
+    .dir-card.dir-out .bus-route {
+      background: rgba(102, 152, 190, 0.16);
+      border-color: rgba(132, 176, 208, 0.34);
+    }
+
+    .dir-card.dir-in {
+      background: #25221c;
+      border-color: #423c31;
+    }
+
+    .dir-card.dir-in .dir-head {
+      color: #d6c8ad;
+      border-bottom-color: rgba(184, 166, 142, 0.22);
+    }
+
+    .dir-card.dir-in .bus-route {
+      background: rgba(184, 166, 142, 0.16);
+      border-color: rgba(184, 166, 142, 0.36);
+    }
+
+    .dir-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(239, 236, 230, 0.08);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .dir-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bus-row {
+      display: grid;
+      grid-template-columns: 74px 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 2px;
+      border-bottom: 1px solid rgba(239, 236, 230, 0.07);
+    }
+
+    .bus-row:last-child {
+      border-bottom: none;
+    }
+
+    .bus-route {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 5px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bus-dest {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bus-eta {
+      font-size: 19px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .bus-eta.soon { color: var(--muji-red); font-weight: 500; }
+    .bus-eta.mid { color: var(--kraft); }
+    .bus-eta.later { color: var(--text-muted); }
+    .bus-eta.off { color: var(--text-dim); font-size: 13px; font-weight: 400; }
+
+    .bus-sleep-full {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .bus-sleep-title {
+      font-size: 14px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .bus-sleep-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .page-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--text-dim);
+      padding-right: 46px;
+      min-height: 20px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .sim-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .sim-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .sim-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* Sleep overlay */
+    .sleep-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 70;
+      cursor: pointer;
+    }
+
+    .sleep-overlay.active { display: flex; }
+
+    .sleep-tiny-time {
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: rgba(158, 153, 142, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sleep-tiny-hint {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: rgba(158, 153, 142, 0.28);
+    }
+
+    /* Settings modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 11, 10, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: min(560px, 100%);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+      color: var(--text);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .field input[type="text"],
+    .field input[type="password"],
+    .field input[type="time"],
+    .field input[type="number"],
+    .field select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text);
+      padding: 7px 9px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--kraft);
+    }
+
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: var(--kraft);
+    }
+
+    .modal-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 11px;
+      margin-top: 10px;
+      line-height: 1.55;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--bg);
+      font-weight: 500;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 95;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* iPhone SE 橫放（高 375px）：卡片改為橫向排列，避免內容被裁切 */
+    @media (max-height: 430px) and (min-width: 601px) {
+      .wx-page { gap: 7px; }
+      .hour-cell {
+        display: grid;
+        grid-template-columns: auto auto;
+        grid-template-areas: "time time" "icon temp" "cond pop";
+        justify-content: center;
+        align-content: space-evenly;
+        align-items: center;
+        column-gap: 9px;
+        padding: 4px 6px;
+      }
+      .h-time { grid-area: time; }
+      .h-icon { grid-area: icon; justify-self: end; margin: 0; }
+      .h-temp { grid-area: temp; justify-self: start; }
+      .h-cond { grid-area: cond; justify-self: end; max-width: 84px; font-size: 12px; }
+      .h-pop { grid-area: pop; justify-self: start; }
+    }
+
+    @media (max-width: 600px) {
+      .hourly-scroll {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+      }
+      .bus-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport" id="viewport">
+    <div class="track" id="track">
+      <!-- Page 1: Time -->
+      <section class="page clock-page" aria-label="時間頁面">
+        <div class="clock-top-actions">
+          <button class="status-chip" id="clockStatusChip" type="button">
+            <span class="dot" id="clockBusDot"></span>
+            <span id="clockBusStatusText">公車 07:00–09:00</span>
+          </button>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" id="nightDimBtn" type="button" title="切換夜間暗度">☾</button>
+            <button class="icon-btn" id="openSettingsClock" type="button" title="設定">⚙</button>
+          </div>
+        </div>
+
+        <div class="clock-center">
+          <div class="clock-date" id="clockDate">--</div>
+          <div class="clock-time-row">
+            <span class="clock-hhmm" id="clockHHMM">--:--</span>
+            <span class="clock-sec" id="clockSec">--</span>
+          </div>
+          <div class="rain-alert-banner" id="rainAlertBanner">明日早晨有雨</div>
+        </div>
+
+        <button class="swipe-hint" id="toWxBtn" type="button">左滑：逐 3 小時天氣 →</button>
+      </section>
+
+      <!-- Page 2: 24-Hour Weather -->
+      <section class="page wx-page" aria-label="24小時天氣預報">
+        <div class="idle-bar-wrap" aria-hidden="true">
+          <div class="idle-bar" id="idleBarWx"></div>
+        </div>
+
+        <div class="page-header">
+          <button class="nav-btn" id="wxBackClock" type="button">← 時間</button>
+          <div class="header-title" id="wxHeaderTitle">未來 24 小時（逐 3 小時）· 臺北市內湖區</div>
+          <div class="header-meta">
+            <span id="idleTextWx">30s</span>
+            <button class="nav-btn" id="wxToBus" type="button">公車 →</button>
+          </div>
+        </div>
+
+        <div class="wx-summary-bar">
+          <div class="wx-now-left">
+            <div class="wx-icon-main" id="wxNowIcon" aria-hidden="true"></div>
+            <div class="wx-now-temp" id="wxNowTemp">20°</div>
+            <div>
+              <div class="wx-now-desc" id="wxNowDesc">陰有雨</div>
+              <div class="wx-now-range" id="wxNowRange">未來 24 小時 15–23°C</div>
+            </div>
+          </div>
+          <div class="wx-source-note" id="wxSourceNote">Open-Meteo 免金鑰預報</div>
+        </div>
+
+        <div class="hourly-scroll" id="hourlyGrid"></div>
+
+        <div class="page-footer">
+          <span id="wxFooterHint">22:00 更新預報</span>
+          <div class="sim-bar" role="group" aria-label="狀態測試">
+            <button class="sim-btn active" data-sim="real" type="button">實際</button>
+            <button class="sim-btn" data-sim="07:45" type="button">07:45</button>
+            <button class="sim-btn" data-sim="14:00" type="button">14:00 休眠</button>
+            <button class="sim-btn" data-sim="22:00" type="button">22:00</button>
+            <button class="sim-btn" id="simRainBtn" type="button">模擬明晨雨</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page 3: 南京舊宗路口 Both Directions -->
+      <section class="page bus-page" aria-label="南京舊宗路口公車到站時間">
+        <div class="idle-bar-wrap" aria-hidden="true">
+          <div class="idle-bar" id="idleBarBus"></div>
+        </div>
+
+        <div class="page-header">
+          <button class="nav-btn" id="busBackWx" type="button">← 天氣</button>
+          <div class="header-title" id="busHeaderTitle">南京舊宗路口 · 雙向公車</div>
+          <div class="header-meta">
+            <span id="idleTextBus">30s</span>
+            <button class="icon-btn" id="openSettingsBus" type="button" title="設定">⚙</button>
+          </div>
+        </div>
+
+        <div id="busArea" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
+
+        <div class="page-footer">
+          <span id="busFooterHint">07:00–09:00 滑入此頁即時查詢</span>
+          <div class="sim-bar" role="group" aria-label="公車時段測試">
+            <button class="sim-btn" data-sim="mon-07:45" type="button">平日 07:45</button>
+            <button class="sim-btn" data-sim="sat-07:45" type="button">假日 07:45</button>
+            <button class="sim-btn" data-sim="real" type="button">實際</button>
+            <button class="nav-btn" id="busHomeBtn" type="button" style="padding:3px 8px;font-size:10px;">回時間</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Pager Dots -->
+  <div class="pager-dots" aria-hidden="true">
+    <span class="pager-dot active" data-dot="0"></span>
+    <span class="pager-dot" data-dot="1"></span>
+    <span class="pager-dot" data-dot="2"></span>
+  </div>
+
+  <!-- True-black sleep overlay (outside 18:00-00:30) -->
+  <div class="sleep-overlay" id="sleepOverlay" role="button" tabindex="0" aria-label="休眠中，點擊暫時喚醒">
+    <div class="sleep-tiny-time" id="sleepTinyTime">休眠中</div>
+    <div class="sleep-tiny-hint">輕點暫時喚醒 30 秒</div>
+  </div>
+
+  <!-- Night dim overlay -->
+  <div class="dim-layer" id="dimLayer"></div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="settingsTitle">看板設定</div>
+        <button class="icon-btn" id="closeSettingsBtn" type="button" title="關閉">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="cfgDisplayStart">常亮開始（預設 18:00）</label>
+          <input id="cfgDisplayStart" type="time" value="18:00" />
+        </div>
+        <div class="field">
+          <label for="cfgDisplayEnd">休眠時間（預設 00:30 / 24:30）</label>
+          <input id="cfgDisplayEnd" type="time" value="00:30" />
+        </div>
+        <div class="field">
+          <label for="cfgBusStart">公車查詢開始（預設 07:00）</label>
+          <input id="cfgBusStart" type="time" value="07:00" />
+        </div>
+        <div class="field">
+          <label for="cfgBusEnd">公車查詢結束（預設 09:00）</label>
+          <input id="cfgBusEnd" type="time" value="09:00" />
+        </div>
+        <div class="field">
+          <label for="cfgStopName">公車站牌名稱</label>
+          <input id="cfgStopName" type="text" value="南京舊宗路口" />
+        </div>
+        <div class="field">
+          <label for="cfgRainThreshold">明晨降雨提示門檻 (%)</label>
+          <input id="cfgRainThreshold" type="number" min="10" max="100" step="5" value="30" />
+        </div>
+        <div class="field">
+          <label for="cfgCity">天氣縣市</label>
+          <select id="cfgCity">
+            <option value="臺北市" selected>臺北市</option>
+            <option value="新北市">新北市</option>
+            <option value="桃園市">桃園市</option>
+            <option value="臺中市">臺中市</option>
+            <option value="臺南市">臺南市</option>
+            <option value="高雄市">高雄市</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgIdleSec">閒置回時間頁秒數</label>
+          <input id="cfgIdleSec" type="number" min="10" max="180" step="5" value="30" />
+        </div>
+        <div class="field full">
+          <label for="cfgDimRange">夜間暗度遮罩：<span id="cfgDimLabel">0%</span></label>
+          <input id="cfgDimRange" type="range" min="0" max="70" step="5" value="0" />
+        </div>
+        <div class="field">
+          <label for="cfgDistrict">臺北市行政區（CWA 逐 3 小時用）</label>
+          <select id="cfgDistrict">
+            <option value="內湖區" selected>內湖區</option>
+            <option value="松山區">松山區</option>
+            <option value="南港區">南港區</option>
+            <option value="信義區">信義區</option>
+            <option value="中山區">中山區</option>
+            <option value="大安區">大安區</option>
+            <option value="中正區">中正區</option>
+            <option value="大同區">大同區</option>
+            <option value="萬華區">萬華區</option>
+            <option value="文山區">文山區</option>
+            <option value="士林區">士林區</option>
+            <option value="北投區">北投區</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgCwaKey">氣象署授權碼（選填，F-D0047-061）</label>
+          <input id="cfgCwaKey" type="password" placeholder="留空則用 Open-Meteo 逐 3 小時" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="cfgTdxId">TDX Client ID（選填）</label>
+          <input id="cfgTdxId" type="text" placeholder="留空顯示示範路線" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="cfgTdxSecret">TDX Client Secret（選填）</label>
+          <input id="cfgTdxSecret" type="password" placeholder="留空顯示示範路線" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="modal-note">
+        天氣預設使用 <strong>Open-Meteo 免金鑰預報</strong>（臺北市內湖區座標 25.069, 121.588），每日 22:00 自動檢查隔日 07:00–09:00 是否會下雨，若達門檻就在時間頁顯示「<strong>明日早晨有雨</strong>」。公車頁僅在 <strong>平日（週一至週五）07:00–09:00 且滑到第三頁</strong>時向 TDX 查詢「南京舊宗路口」雙向所有路線。
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn" id="resetCfgBtn" type="button">重設預設</button>
+        <button class="btn btn-primary" id="saveCfgBtn" type="button">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'muji_dashboard_3page_v1';
+
+      const DEFAULT_CONFIG = {
+        displayStart: '18:00',
+        displayEnd: '00:30',
+        busStart: '07:00',
+        busEnd: '09:00',
+        stopName: '南京舊宗路口',
+        rainThreshold: 30,
+        city: '臺北市',
+        district: '內湖區',
+        cwaKey: '',
+        idleSeconds: 30,
+        dimPercent: 0,
+        tdxId: '',
+        tdxSecret: ''
+      };
+
+      const CITY_COORDS = {
+        '臺北市': { lat: 25.069, lon: 121.588 },
+        '新北市': { lat: 25.0120, lon: 121.4654 },
+        '桃園市': { lat: 24.9936, lon: 121.3010 },
+        '臺中市': { lat: 24.1477, lon: 120.6736 },
+        '臺南市': { lat: 22.9999, lon: 120.2269 },
+        '高雄市': { lat: 22.6273, lon: 120.3014 }
+      };
+
+      const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+      // Fallback demo 24h forecast (grounded Taipei ranges: 15-23°C, 50-100% rain)
+      function buildDemoHourly() {
+        const now = new Date();
+        const startHr = Math.floor(now.getHours() / 3) * 3;
+        const start = new Date(now.getTime());
+        start.setHours(startHr, 0, 0, 0);
+        const base = [];
+        for (let i = 0; i < 8; i++) {
+          const t = new Date(start.getTime() + i * 3 * 3600000);
+          const hr = t.getHours();
+          const temp = hr >= 12 && hr <= 15 ? 21 : hr >= 18 && hr <= 21 ? 18 : 16;
+          const pop = hr >= 21 || hr <= 9 ? 70 : 40;
+          base.push({
+            label: `${pad2(hr)}:00`,
+            temp,
+            pop,
+            cond: pop >= 60 ? '陰有雨' : '多雲'
+          });
+        }
+        return base;
+      }
+
+      // Grounded demo routes serving 南京舊宗路口 (both directions)
+      const DEMO_BUS_BY_DIR = {
+        dir0: [
+          { route: '南京幹線', dest: '往 圓環・後車站', etaMin: 3 },
+          { route: '棕10', dest: '往 捷運南京復興', etaMin: 11 },
+          { route: '雙園巴士', dest: '往 捷運南港站', etaMin: 18 }
+        ],
+        dir1: [
+          { route: '南京幹線', dest: '往 內湖・南港高工', etaMin: 5 },
+          { route: '棕10', dest: '往 捷運大湖公園', etaMin: 14 }
+        ]
+      };
+
+      function wmoToZh(code) {
+        if (code === 0) return '晴朗';
+        if (code === 1) return '晴時多雲';
+        if (code === 2) return '多雲';
+        if (code === 3) return '陰天';
+        if (code === 45 || code === 48) return '有霧';
+        if (code >= 51 && code <= 57) return '毛毛雨';
+        if (code >= 61 && code <= 65) return '有雨';
+        if (code >= 66 && code <= 67) return '凍雨';
+        if (code >= 80 && code <= 82) return '陣雨';
+        if (code >= 95) return '雷陣雨';
+        return '多雲';
+      }
+
+      function weatherIconSvg(cond, size) {
+        const c = String(cond || '');
+        const s = size || 28;
+        const sunStroke = '#d9be92';
+        const cloudStroke = '#c7c2b8';
+        const rainStroke = '#8abce0';
+        const fogStroke = '#8f8b82';
+        if (c.includes('雷')) {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h9.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 7.2 7.5 3.5 3.5 0 0 0 7 15Z" stroke="${cloudStroke}" stroke-width="1.5"/><path d="M12.5 14.5 10.5 18h2.5l-1.5 3.5" stroke="${sunStroke}" stroke-width="1.5"/></svg>`;
+        }
+        if (c.includes('雨')) {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 14.2h9.9a3.3 3.3 0 0 0 .35-6.58A4.8 4.8 0 0 0 7.6 7.1a3.3 3.3 0 0 0-.8 7.1Z" stroke="${cloudStroke}" stroke-width="1.5"/><line x1="9" y1="17" x2="8" y2="20" stroke="${rainStroke}" stroke-width="1.5"/><line x1="13" y1="17" x2="12" y2="20" stroke="${rainStroke}" stroke-width="1.5"/><line x1="16.5" y1="17" x2="15.5" y2="20" stroke="${rainStroke}" stroke-width="1.5"/></svg>`;
+        }
+        if (c.includes('霧')) {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><line x1="4" y1="9" x2="20" y2="9" stroke="${fogStroke}" stroke-width="1.5"/><line x1="6" y1="13" x2="18" y2="13" stroke="${fogStroke}" stroke-width="1.5"/><line x1="5" y1="17" x2="19" y2="17" stroke="${fogStroke}" stroke-width="1.5"/></svg>`;
+        }
+        if (c.includes('晴') && c.includes('雲')) {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.2" cy="8.8" r="3" stroke="${sunStroke}" stroke-width="1.4"/><line x1="9.2" y1="3.4" x2="9.2" y2="4.4" stroke="${sunStroke}" stroke-width="1.4"/><line x1="3.8" y1="8.8" x2="4.8" y2="8.8" stroke="${sunStroke}" stroke-width="1.4"/><line x1="5.4" y1="5" x2="6.1" y2="5.7" stroke="${sunStroke}" stroke-width="1.4"/><path d="M9.5 17.5h8.2a2.9 2.9 0 0 0 .3-5.78 4.2 4.2 0 0 0-8.1-.45 2.9 2.9 0 0 0-.4 6.23Z" stroke="${cloudStroke}" stroke-width="1.5"/></svg>`;
+        }
+        if (c.includes('晴')) {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="4" stroke="${sunStroke}" stroke-width="1.5"/><line x1="12" y1="3" x2="12" y2="5" stroke="${sunStroke}" stroke-width="1.5"/><line x1="12" y1="19" x2="12" y2="21" stroke="${sunStroke}" stroke-width="1.5"/><line x1="3" y1="12" x2="5" y2="12" stroke="${sunStroke}" stroke-width="1.5"/><line x1="19" y1="12" x2="21" y2="12" stroke="${sunStroke}" stroke-width="1.5"/><line x1="5.6" y1="5.6" x2="7.1" y2="7.1" stroke="${sunStroke}" stroke-width="1.5"/><line x1="16.9" y1="16.9" x2="18.4" y2="18.4" stroke="${sunStroke}" stroke-width="1.5"/><line x1="5.6" y1="18.4" x2="7.1" y2="16.9" stroke="${sunStroke}" stroke-width="1.5"/><line x1="16.9" y1="7.1" x2="18.4" y2="5.6" stroke="${sunStroke}" stroke-width="1.5"/></svg>`;
+        }
+        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 16.5h10.1a3.4 3.4 0 0 0 .35-6.78A4.9 4.9 0 0 0 7.6 9.15a3.4 3.4 0 0 0-.8 7.35Z" stroke="${cloudStroke}" stroke-width="1.5"/></svg>`;
+      }
+
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function timeStrToMinutes(str) {
+        const parts = (str || '07:00').split(':');
+        return Number(parts[0]) * 60 + Number(parts[1] || 0);
+      }
+
+      function dateKey(d) {
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+
+      // 「明日早晨」指的日期；過了午夜到清晨 5 點前，仍指即將到來的這個早晨
+      function morningTargetKey(d) {
+        const t = new Date(d.getTime());
+        if (t.getHours() >= 5) t.setDate(t.getDate() + 1);
+        return dateKey(t);
+      }
+
+      async function fetchWithTimeout(url, options) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        try {
+          const res = await fetch(url, { ...(options || {}), signal: ctrl.signal });
+          const text = await res.text();
+          return { ok: res.ok, status: res.status, json: () => JSON.parse(text) };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      let config = loadConfig();
+      let currentPage = 0; // 0: Time, 1: 24h Weather, 2: 南京舊宗路口 Bus
+      let simTime = 'real';
+      let forceRainAlert = false;
+      let nightDimOn = false;
+      let sleepTempWakeUntil = 0;
+      let idleRemaining = config.idleSeconds;
+      let idleTimer = null;
+      let lastWxOkAt = 0;       // 最近一次成功取得天氣
+      let lastWxTryAt = 0;
+      let wxInFlight = null;
+      let lastBusFetchAtMs = 0;
+      let busInFlight = false;
+      let simSetAt = 0;
+      let tdxTokenCache = { token: '', expiresAt: 0 };
+
+      let wxState = {
+        tempNow: 20,
+        desc: '陰有雨',
+        minT: 15,
+        maxT: 23,
+        source: '示範資料（尚未取得預報）',
+        place: '',
+        hourly: buildDemoHourly()
+      };
+      let morningRainAlert = { willRain: false, targetDate: '' };
+      let busState = {
+        dir0: DEMO_BUS_BY_DIR.dir0.map(x => ({ ...x })),
+        dir1: DEMO_BUS_BY_DIR.dir1.map(x => ({ ...x })),
+        error: '',
+        isDemo: true,
+        loading: false,
+        fetchedAt: 0,
+        updatedAt: ''
+      };
+
+      // Elements
+      const viewport = document.getElementById('viewport');
+      const track = document.getElementById('track');
+      const clockDate = document.getElementById('clockDate');
+      const clockHHMM = document.getElementById('clockHHMM');
+      const clockSec = document.getElementById('clockSec');
+      const clockBusDot = document.getElementById('clockBusDot');
+      const clockBusStatusText = document.getElementById('clockBusStatusText');
+      const rainAlertBanner = document.getElementById('rainAlertBanner');
+      const wxHeaderTitle = document.getElementById('wxHeaderTitle');
+      const wxNowIcon = document.getElementById('wxNowIcon');
+      const wxNowTemp = document.getElementById('wxNowTemp');
+      const wxNowDesc = document.getElementById('wxNowDesc');
+      const wxNowRange = document.getElementById('wxNowRange');
+      const wxSourceNote = document.getElementById('wxSourceNote');
+      const hourlyGrid = document.getElementById('hourlyGrid');
+      const busHeaderTitle = document.getElementById('busHeaderTitle');
+      const busArea = document.getElementById('busArea');
+      const busFooterHint = document.getElementById('busFooterHint');
+      const idleBarWx = document.getElementById('idleBarWx');
+      const idleBarBus = document.getElementById('idleBarBus');
+      const idleTextWx = document.getElementById('idleTextWx');
+      const idleTextBus = document.getElementById('idleTextBus');
+      const sleepOverlay = document.getElementById('sleepOverlay');
+      const sleepTinyTime = document.getElementById('sleepTinyTime');
+      const nightDimBtn = document.getElementById('nightDimBtn');
+      const settingsModal = document.getElementById('settingsModal');
+      const toastEl = document.getElementById('toast');
+      const simRainBtn = document.getElementById('simRainBtn');
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_CONFIG };
+          return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+        } catch (e) {
+          return { ...DEFAULT_CONFIG };
+        }
+      }
+
+      function saveConfig() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function getEffectiveDate() {
+        const now = new Date();
+        if (simTime === 'real') return now;
+        const fake = new Date(now.getTime());
+        let timePart = simTime;
+        if (simTime.startsWith('mon-')) {
+          timePart = simTime.slice(4);
+          // Shift to Monday (day 1)
+          const diff = (1 - fake.getDay() + 7) % 7;
+          fake.setDate(fake.getDate() + diff);
+        } else if (simTime.startsWith('sat-')) {
+          timePart = simTime.slice(4);
+          // Shift to Saturday (day 6)
+          const diff = (6 - fake.getDay() + 7) % 7;
+          fake.setDate(fake.getDate() + diff);
+        }
+        const [hh, mm] = timePart.split(':').map(Number);
+        fake.setHours(hh, mm, now.getSeconds(), 0);
+        return fake;
+      }
+
+      function isWeekday(d) {
+        const day = d.getDay();
+        return day >= 1 && day <= 5;
+      }
+
+      function isDisplayWindowActive(d) {
+        const cur = d.getHours() * 60 + d.getMinutes();
+        const sMin = timeStrToMinutes(config.displayStart || '18:00');
+        const eMin = timeStrToMinutes(config.displayEnd || '00:30');
+        return sMin <= eMin ? (cur >= sMin && cur < eMin) : (cur >= sMin || cur < eMin);
+      }
+
+      function isBusWindowActive(d) {
+        if (!isWeekday(d)) return false;
+        const cur = d.getHours() * 60 + d.getMinutes();
+        const sMin = timeStrToMinutes(config.busStart || '07:00');
+        const eMin = timeStrToMinutes(config.busEnd || '09:00');
+        return sMin <= eMin ? (cur >= sMin && cur <= eMin) : (cur >= sMin || cur <= eMin);
+      }
+
+      function applyDim() {
+        const pct = nightDimOn ? Math.max(45, Number(config.dimPercent || 0)) : Number(config.dimPercent || 0);
+        document.documentElement.style.setProperty('--dim-opacity', String(pct / 100));
+        nightDimBtn.classList.toggle('is-on', nightDimOn);
+      }
+
+      function setPage(idx) {
+        currentPage = Math.max(0, Math.min(2, idx));
+        track.classList.remove('dragging');
+        track.style.transform = `translateX(${currentPage * -33.333333}%)`;
+        document.querySelectorAll('.pager-dot').forEach((el, i) => {
+          el.classList.toggle('active', i === currentPage);
+        });
+        if (currentPage === 0) {
+          stopIdleTimer();
+        } else {
+          resetIdleTimer();
+          if (currentPage === 1 && Date.now() - lastWxTryAt > 3600000) refreshWeather();
+          if (currentPage === 2) {
+            fetchBusIfNeeded();
+          }
+        }
+      }
+
+      function stopIdleTimer() {
+        if (idleTimer) {
+          clearInterval(idleTimer);
+          idleTimer = null;
+        }
+      }
+
+      function resetIdleTimer() {
+        idleRemaining = Math.max(10, Number(config.idleSeconds) || 30);
+        updateIdleUI();
+        if (currentPage === 0) return;
+        if (!idleTimer) {
+          idleTimer = setInterval(() => {
+            if (currentPage === 0 || settingsModal.classList.contains('open')) return;
+            idleRemaining -= 0.25;
+            if (idleRemaining <= 0) {
+              idleRemaining = 0;
+              updateIdleUI();
+              setPage(0);
+              return;
+            }
+            updateIdleUI();
+          }, 250);
+        }
+      }
+
+      function updateIdleUI() {
+        const total = Math.max(10, Number(config.idleSeconds) || 30);
+        const ratio = Math.max(0, Math.min(1, idleRemaining / total));
+        const txt = `${Math.ceil(idleRemaining)}s`;
+        idleBarWx.style.transform = `scaleX(${ratio})`;
+        idleBarBus.style.transform = `scaleX(${ratio})`;
+        idleTextWx.textContent = txt;
+        idleTextBus.textContent = txt;
+      }
+
+      function renderClock() {
+        const d = getEffectiveDate();
+        clockHHMM.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        clockSec.textContent = pad2(d.getSeconds());
+        clockDate.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`;
+
+        const busOn = isBusWindowActive(d);
+        clockBusDot.className = 'dot ' + (busOn ? 'active' : '');
+        clockBusStatusText.textContent = busOn
+          ? `${config.stopName} · 可查詢`
+          : (isWeekday(d) ? `公車 ${config.busStart}–${config.busEnd}` : '假日無公車排程');
+
+        const showRain = forceRainAlert ||
+          (morningRainAlert.willRain && morningRainAlert.targetDate === morningTargetKey(d));
+        rainAlertBanner.classList.toggle('show', showRain);
+
+        const inActive = isDisplayWindowActive(d);
+        const tempAwake = Date.now() < sleepTempWakeUntil;
+        const shouldSleep = !inActive && !tempAwake && !settingsModal.classList.contains('open');
+        sleepOverlay.classList.toggle('active', shouldSleep);
+        sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())} · 休眠中（${config.displayStart} 喚醒）`;
+
+        // 測試時間 2 分鐘後自動還原，避免看板停在錯誤時間
+        if (simTime !== 'real' && Date.now() - simSetAt > 120000) setSimTime('real');
+        checkNightlyWeather();
+      }
+
+      // 每日 22:00 更新；錯過、失敗或從未成功時，每 5 分鐘補抓一次
+      function checkNightlyWeather() {
+        const now = new Date();
+        if (Date.now() - lastWxTryAt < 300000) return;
+        const due = new Date(now.getTime());
+        due.setHours(22, 0, 0, 0);
+        if (lastWxOkAt === 0 || (now >= due && lastWxOkAt < due.getTime())) refreshWeather();
+      }
+
+      function renderWeather() {
+        wxHeaderTitle.textContent = `未來 24 小時（逐 3 小時）· ${wxState.place || config.city}`;
+        wxNowIcon.innerHTML = weatherIconSvg(wxState.desc, 34);
+        wxNowTemp.textContent = `${fmtNum(wxState.tempNow)}°`;
+        wxNowDesc.textContent = wxState.desc;
+        wxNowRange.textContent = `未來 24 小時 ${fmtNum(wxState.minT)}–${fmtNum(wxState.maxT)}°C`;
+        wxSourceNote.textContent = wxState.source;
+
+        const threshold = Number(config.rainThreshold) || 30;
+        hourlyGrid.innerHTML = wxState.hourly.map(h => {
+          const isRainy = (h.pop !== null && h.pop >= threshold) || /雨/.test(h.cond);
+          return (
+            `<div class="hour-cell${isRainy ? ' rainy' : ''}">` +
+              `<div class="h-time">${escapeHtml(h.label)}</div>` +
+              `<div class="h-icon" aria-hidden="true">${weatherIconSvg(h.cond, 28)}</div>` +
+              `<div class="h-cond">${escapeHtml(h.cond)}</div>` +
+              `<div class="h-temp">${escapeHtml(fmtNum(h.temp))}°</div>` +
+              `<div class="h-pop">${h.pop === null ? '--' : escapeHtml(h.pop) + '%'}</div>` +
+            `</div>`
+          );
+        }).join('');
+      }
+
+      function fmtNum(v) { return v === null || v === undefined ? '--' : String(v); }
+
+      function renderBusRows(items) {
+        if (!items.length) {
+          return `<div class="bus-sleep-sub" style="padding:18px 0;text-align:center;">暫無即時班次</div>`;
+        }
+        return items.map(b => {
+          const sec = b.etaMin !== undefined ? b.etaMin * 60 : b.etaSec;
+          const min = sec === null ? null : Math.floor(sec / 60);
+          const cls = min === null ? 'off' : min <= 4 ? 'soon' : min <= 10 ? 'mid' : 'later';
+          const etaLabel = min === null ? b.status : min < 1 ? '進站中' : `${min} 分`;
+          return (
+            `<div class="bus-row">` +
+              `<div class="bus-route">${escapeHtml(b.route)}</div>` +
+              `<div class="bus-dest">${escapeHtml(b.dest)}</div>` +
+              `<div class="bus-eta ${cls}">${escapeHtml(etaLabel)}</div>` +
+            `</div>`
+          );
+        }).join('');
+      }
+
+      function renderBus() {
+        busHeaderTitle.textContent = `${config.stopName} · 雙向公車`;
+        const d = getEffectiveDate();
+        if (!isBusWindowActive(d)) {
+          const weekend = !isWeekday(d);
+          busArea.innerHTML = (
+            `<div class="bus-sleep-full">` +
+              `<div class="bus-sleep-title">${weekend ? '週末無公車查詢排程' : '非公車查詢時段'}</div>` +
+              `<div class="bus-sleep-sub">僅限<strong>平日（週一至週五）${escapeHtml(config.busStart)} – ${escapeHtml(config.busEnd)}</strong> 滑入此頁時查詢雙向公車</div>` +
+            `</div>`
+          );
+          busFooterHint.textContent = `平日 ${config.busStart}–${config.busEnd} 滑入即時查詢`;
+          return;
+        }
+
+        if (busState.loading) {
+          busArea.innerHTML = `<div class="bus-sleep-full"><div class="bus-sleep-title">查詢中…</div></div>`;
+          busFooterHint.textContent = '正在向 TDX 查詢';
+          return;
+        }
+
+        if (busState.error) {
+          busFooterHint.textContent = '20 秒後重新滑入可再試';
+          busArea.innerHTML = (
+            `<div class="bus-sleep-full">` +
+              `<div class="bus-sleep-title">暫時無法取得公車資料</div>` +
+              `<div class="bus-sleep-sub">${escapeHtml(busState.error)}</div>` +
+            `</div>`
+          );
+          return;
+        }
+
+        busArea.innerHTML = (
+          `<div class="bus-grid">` +
+            `<div class="dir-card dir-out">` +
+              `<div class="dir-head"><span>去程（往市區方向）</span><span>${busState.isDemo ? '示範' : busState.dir0.length + ' 條'}</span></div>` +
+              `<div class="dir-list">${renderBusRows(busState.dir0)}</div>` +
+            `</div>` +
+            `<div class="dir-card dir-in">` +
+              `<div class="dir-head"><span>返程（往內湖／南港）</span><span>${busState.isDemo ? '示範' : busState.dir1.length + ' 條'}</span></div>` +
+              `<div class="dir-list">${renderBusRows(busState.dir1)}</div>` +
+            `</div>` +
+          `</div>`
+        );
+        busFooterHint.textContent = busState.isDemo
+          ? '示範路線（填入 TDX 金鑰後自動帶入全站路線）'
+          : `TDX 即時更新 ${busState.updatedAt}`;
+      }
+
+      // 氣象署時間可能帶或不帶時區，統一轉成毫秒
+      function cwaMs(str) {
+        if (!str) return NaN;
+        let v = String(str).trim().replace(' ', 'T');
+        if (!/(Z|[+-]\d{2}:?\d{2})$/.test(v)) v += '+08:00';
+        return Date.parse(v);
+      }
+
+      // 數值可能是 "-"、空字串或缺漏，一律回傳 null，不用假數字代替
+      function cwaNum(v) {
+        if (v === null || v === undefined || String(v).trim() === '') return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      // 各因子的時間間隔不同（溫度可能逐時、降雨機率逐 3 小時），
+      // 所以轉成含起訖時間的序列後依時間對照，不能用陣列索引對齊
+      function cwaSeries(loc, names, valueKeys) {
+        const el = (loc.WeatherElement || []).find(e => names.includes(e.ElementName));
+        return ((el && el.Time) || []).map(t => {
+          const values = [].concat(t.ElementValue || []);
+          let value;
+          valueKeys.forEach(k => {
+            const hit = values.find(v => v && v[k] !== undefined);
+            if (value === undefined && hit) value = hit[k];
+          });
+          const start = cwaMs(t.StartTime || t.DataTime);
+          return { start, end: t.EndTime ? cwaMs(t.EndTime) : NaN, value };
+        }).filter(x => Number.isFinite(x.start)).sort((a, b) => a.start - b.start)
+          .map((x, i, arr) => ({
+            ...x,
+            end: Number.isFinite(x.end) ? x.end : (arr[i + 1] ? arr[i + 1].start : x.start + 3 * 3600000)
+          }));
+      }
+
+      function seriesAt(series, ms) {
+        return series.find(x => ms >= x.start && ms < x.end) || null;
+      }
+
+      function seriesNearest(series, ms) {
+        let best = null;
+        series.forEach(x => {
+          if (!best || Math.abs(x.start - ms) < Math.abs(best.start - ms)) best = x;
+        });
+        return best && Math.abs(best.start - ms) <= 3 * 3600000 ? best : null;
+      }
+
+      async function fetchCwa3Hourly() {
+        const key = config.cwaKey.trim();
+        const district = config.district || '內湖區';
+        const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-061?Authorization=${encodeURIComponent(key)}&LocationName=${encodeURIComponent(district)}&format=JSON`;
+        const res = await fetchWithTimeout(url);
+        if (!res.ok) throw new Error(res.status === 401 ? '授權碼無效' : `HTTP ${res.status}`);
+        const json = res.json();
+        const groups = (json && json.records && json.records.Locations) || [];
+        const locs = (groups[0] && groups[0].Location) || [];
+        const loc = locs.find(l => l.LocationName === district);
+        if (!loc) throw new Error('查無該行政區');
+
+        const temps = cwaSeries(loc, ['溫度'], ['Temperature']);
+        const pops = cwaSeries(loc, ['3小時降雨機率'], ['ProbabilityOfPrecipitation']);
+        const conds = cwaSeries(loc, ['天氣現象'], ['Weather']);
+        if (!temps.length || !pops.length || !conds.length) throw new Error('預報欄位不符');
+
+        const now = new Date();
+        const slot = new Date(now.getTime());
+        slot.setHours(Math.floor(slot.getHours() / 3) * 3, 0, 0, 0);
+        const hourly = [];
+        for (let i = 0; i < 8; i++) {
+          const ms = slot.getTime() + i * 3 * 3600000;
+          const t = seriesNearest(temps, ms);
+          const p = seriesAt(pops, ms);
+          const c = seriesAt(conds, ms);
+          const temp = t ? cwaNum(t.value) : null;
+          const pop = p ? cwaNum(p.value) : null;
+          hourly.push({
+            label: `${pad2(new Date(ms).getHours())}:00`,
+            temp: temp === null ? null : Math.round(temp),
+            pop: pop === null ? null : Math.round(pop),
+            cond: (c && c.value) || '--'
+          });
+        }
+        const known = hourly.map(h => h.temp).filter(v => v !== null);
+        if (!known.length) throw new Error('沒有可用的溫度');
+
+        // 與隔日 07:00–09:00 有重疊的任何時段
+        const threshold = Number(config.rainThreshold) || 30;
+        const target = morningTargetKey(now);
+        const from = cwaMs(`${target}T07:00:00`);
+        const to = cwaMs(`${target}T09:00:00`);
+        const overlaps = x => x.start < to && x.end > from;
+        const willRain =
+          pops.some(x => overlaps(x) && cwaNum(x.value) !== null && cwaNum(x.value) >= threshold) ||
+          conds.some(x => overlaps(x) && /雨/.test(x.value || ''));
+        morningRainAlert = { willRain, targetDate: target };
+
+        const nowT = seriesNearest(temps, now.getTime());
+        const nowVal = nowT ? cwaNum(nowT.value) : null;
+        const firstCond = hourly.find(h => h.cond !== '--');
+        wxState = {
+          tempNow: nowVal === null ? hourly[0].temp : Math.round(nowVal),
+          desc: firstCond ? firstCond.cond : '--',
+          minT: Math.min(...known),
+          maxT: Math.max(...known),
+          place: `臺北市${district}`,
+          source: `氣象署預報 · ${pad2(now.getHours())}:${pad2(now.getMinutes())} 更新`,
+          hourly
+        };
+      }
+
+      function refreshWeather() {
+        if (!wxInFlight) {
+          lastWxTryAt = Date.now();
+          wxInFlight = loadWeather().finally(() => { wxInFlight = null; });
+        }
+        return wxInFlight;
+      }
+
+      async function loadWeather() {
+        let cwaNote = '';
+        // F-D0047-061 只涵蓋臺北市
+        if (config.cwaKey && config.cwaKey.trim() && config.city === '臺北市') {
+          try {
+            await fetchCwa3Hourly();
+            lastWxOkAt = Date.now();
+            renderWeather();
+            renderClock();
+            return;
+          } catch (err) {
+            cwaNote = `氣象署失敗（${err instanceof TypeError || err.name === 'AbortError' ? '連線問題' : err.message}），改用 `;
+          }
+        }
+        try {
+          await fetchOpenMeteo(cwaNote);
+          lastWxOkAt = Date.now();
+        } catch (e) {
+          wxState.source = lastWxOkAt
+            ? `更新失敗，沿用 ${pad2(new Date(lastWxOkAt).getHours())}:${pad2(new Date(lastWxOkAt).getMinutes())} 的預報`
+            : '示範資料（無法連線，非真實預報）';
+        }
+        renderWeather();
+        renderClock();
+      }
+
+      async function fetchOpenMeteo(notePrefix) {
+        const c = CITY_COORDS[config.city] || CITY_COORDS['臺北市'];
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Asia%2FTaipei&forecast_days=3`;
+        const res = await fetchWithTimeout(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = res.json();
+        const now = new Date();
+        const times = data.hourly.time || [];
+        const startIdx = times.findIndex(t => t.startsWith(`${dateKey(now)}T${pad2(now.getHours())}`));
+        if (startIdx < 0) throw new Error('預報時間不符');
+
+        const hourly = [];
+        for (let i = startIdx; i < times.length && hourly.length < 8; i += 3) {
+          const pop = data.hourly.precipitation_probability[i];
+          hourly.push({
+            label: times[i].slice(11, 16),
+            temp: Math.round(data.hourly.temperature_2m[i]),
+            pop: typeof pop === 'number' ? Math.round(pop) : null,
+            cond: wmoToZh(data.hourly.weather_code[i])
+          });
+        }
+
+        const target = morningTargetKey(now);
+        const threshold = Number(config.rainThreshold) || 30;
+        const willRain = times.some((t, i) => {
+          const hr = Number(t.slice(11, 13));
+          if (!t.startsWith(target) || hr < 7 || hr > 9) return false;
+          return Number(data.hourly.precipitation_probability[i] || 0) >= threshold ||
+            /雨/.test(wmoToZh(data.hourly.weather_code[i]));
+        });
+        morningRainAlert = { willRain, targetDate: target };
+
+        const temps = hourly.map(h => h.temp);
+        wxState = {
+          tempNow: Math.round(data.current.temperature_2m),
+          desc: wmoToZh(data.current.weather_code),
+          minT: Math.min(...temps),
+          maxT: Math.max(...temps),
+          place: config.city === '臺北市' ? '臺北市內湖區' : config.city,
+          source: `${notePrefix || ''}Open-Meteo · ${pad2(now.getHours())}:${pad2(now.getMinutes())} 更新`,
+          hourly
+        };
+      }
+
+      async function getTdxToken() {
+        const now = Date.now();
+        if (tdxTokenCache.token && now < tdxTokenCache.expiresAt) return tdxTokenCache.token;
+        const body = new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: config.tdxId.trim(),
+          client_secret: config.tdxSecret.trim()
+        });
+        const res = await fetchWithTimeout('https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+        if (res.status === 400 || res.status === 401) throw new Error('TDX 金鑰不正確，請到設定檢查 Client ID 與 Secret');
+        if (!res.ok) throw new Error(`TDX 驗證服務異常（${res.status}）`);
+        const json = res.json();
+        tdxTokenCache = {
+          token: json.access_token,
+          expiresAt: now + Math.max(60, (json.expires_in || 3600) - 60) * 1000
+        };
+        return tdxTokenCache.token;
+      }
+
+      async function tdxGet(path, params) {
+        const query = Object.keys(params).map(k => `${k}=${encodeURIComponent(params[k])}`).join('&');
+        const url = `https://tdx.transportdata.tw/api/basic/v2/Bus/${path}?${query}`;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const token = await getTdxToken();
+          const res = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${token}` } });
+          if (res.status === 401 && attempt === 0) {
+            // Token 提早失效：換新後重試一次
+            tdxTokenCache = { token: '', expiresAt: 0 };
+            continue;
+          }
+          if (res.status === 429) throw new Error('TDX 查詢太頻繁或額度已用完，請稍後再試');
+          if (!res.ok) throw new Error(`TDX 回應異常（${res.status}）`);
+          return res.json();
+        }
+      }
+
+      // 路線終點與行進方向很少變動，存在本機 30 天以節省額度
+      const ROUTE_CACHE_KEY = 'muji_dashboard_routes_v1';
+      const ROUTE_CACHE_MS = 30 * 86400000;
+
+      function loadRouteCache(stop) {
+        try {
+          const c = JSON.parse(localStorage.getItem(ROUTE_CACHE_KEY));
+          if (c && c.stop === stop && Date.now() - c.savedAt < ROUTE_CACHE_MS) return c;
+        } catch (e) {}
+        return { stop, savedAt: Date.now(), routes: {} };
+      }
+
+      // TDX 的 Direction 是各路線自訂的去返程，不代表往市區或往內湖。
+      // 因此用本站之後幾站的經度判斷：往西是市區，其餘歸內湖／南港。
+      function describeRouteDirection(stops, stop) {
+        const list = (stops || []).slice().sort((a, b) => a.StopSequence - b.StopSequence);
+        const idx = list.findIndex(x => x.StopName && x.StopName.Zh_tw === stop);
+        if (idx < 0) return null;
+        const last = list.length - 1;
+        const from = idx < last ? list[idx] : list[Math.max(0, idx - 3)];
+        const to = idx < last ? list[Math.min(last, idx + 3)] : list[idx];
+        const lonA = from.StopPosition && from.StopPosition.PositionLon;
+        const lonB = to.StopPosition && to.StopPosition.PositionLon;
+        const known = typeof lonA === 'number' && typeof lonB === 'number' && from !== to;
+        return {
+          dest: list[last].StopName ? list[last].StopName.Zh_tw : '',
+          toCity: known ? lonB - lonA < -0.002 : null
+        };
+      }
+
+      async function ensureRoutes(uids, stop) {
+        const cache = loadRouteCache(stop);
+        const missing = uids.filter(u => !(u in cache.routes));
+        if (!missing.length) return cache.routes;
+        const list = await tdxGet('StopOfRoute/City/Taipei', {
+          $select: 'RouteUID,Direction,Stops',
+          $filter: missing.map(u => `RouteUID eq '${u}'`).join(' or '),
+          $format: 'JSON'
+        });
+        missing.forEach(u => { cache.routes[u] = {}; });
+        list.forEach(item => {
+          const info = describeRouteDirection(item.Stops, stop);
+          const entry = cache.routes[item.RouteUID];
+          if (info && entry && !entry[item.Direction]) entry[item.Direction] = info;
+        });
+        try { localStorage.setItem(ROUTE_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+        return cache.routes;
+      }
+
+      function busStatusText(item) {
+        if (item.StopStatus === 2) return '不停靠';
+        if (item.StopStatus === 3) return '末班已過';
+        if (item.StopStatus === 4) return '今日停駛';
+        const m = /T(\d{2}:\d{2})/.exec(item.NextBusTime || '');
+        return m ? `${m[1]} 發車` : '未發車';
+      }
+
+      function buildBusColumns(list, routes) {
+        const byKey = {};
+        list.forEach(item => {
+          const info = (routes[item.RouteUID] || {})[item.Direction];
+          const isReturn = info && info.toCity !== null && info.toCity !== undefined
+            ? !info.toCity
+            : item.Direction === 1;
+          const hasEta = typeof item.EstimateTime === 'number' && item.EstimateTime >= 0;
+          const entry = {
+            route: item.RouteName ? item.RouteName.Zh_tw : '',
+            dest: info && info.dest ? `往 ${info.dest}` : '',
+            etaSec: hasEta ? item.EstimateTime : null,
+            status: hasEta ? '' : busStatusText(item),
+            isReturn
+          };
+          // 同一路線可能有多支站牌或多班車，只留最快的一班
+          const key = `${entry.route}|${isReturn}|${entry.dest}`;
+          const old = byKey[key];
+          if (!old || (hasEta && (old.etaSec === null || entry.etaSec < old.etaSec))) byKey[key] = entry;
+        });
+        const rank = e => (e.etaSec === null ? Infinity : e.etaSec);
+        const all = Object.values(byKey).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
+        return { dir0: all.filter(e => !e.isReturn), dir1: all.filter(e => e.isReturn) };
+      }
+
+      // 只有在平日查詢時段且停在第三頁時才會送出請求
+      async function fetchBusIfNeeded() {
+        if (!isBusWindowActive(getEffectiveDate()) || currentPage !== 2) {
+          renderBus();
+          return;
+        }
+
+        if (!config.tdxId.trim() || !config.tdxSecret.trim()) {
+          busState = {
+            dir0: DEMO_BUS_BY_DIR.dir0.map(x => ({ ...x })),
+            dir1: DEMO_BUS_BY_DIR.dir1.map(x => ({ ...x })),
+            error: '',
+            isDemo: true,
+            loading: false,
+            fetchedAt: 0,
+            updatedAt: ''
+          };
+          renderBus();
+          return;
+        }
+
+        if (busInFlight || (lastBusFetchAtMs > 0 && Date.now() - lastBusFetchAtMs < 20000)) {
+          renderBus();
+          return;
+        }
+
+        busInFlight = true;
+        lastBusFetchAtMs = Date.now();
+        // 太舊的倒數不再顯示，以免誤導
+        if (busState.isDemo || busState.error || Date.now() - busState.fetchedAt > 60000) {
+          busState = { dir0: [], dir1: [], error: '', isDemo: false, loading: true, fetchedAt: 0, updatedAt: '' };
+        }
+        renderBus();
+
+        try {
+          const stop = config.stopName.trim() || '南京舊宗路口';
+          const list = await tdxGet('EstimatedTimeOfArrival/City/Taipei', {
+            $filter: `StopName/Zh_tw eq '${stop.replace(/'/g, "''")}'`,
+            $format: 'JSON'
+          });
+          let routes = {};
+          let routeNote = '';
+          try {
+            const uids = [...new Set(list.map(x => x.RouteUID).filter(Boolean))].sort();
+            if (uids.length) routes = await ensureRoutes(uids, stop);
+          } catch (e) {
+            routeNote = ' · 終點站暫缺，方向未校正';
+          }
+          const now = new Date();
+          busState = {
+            ...buildBusColumns(list, routes),
+            error: list.length ? '' : `TDX 查無「${stop}」站牌，請確認站名`,
+            isDemo: false,
+            loading: false,
+            fetchedAt: Date.now(),
+            updatedAt: `${pad2(now.getHours())}:${pad2(now.getMinutes())}${routeNote}`
+          };
+        } catch (err) {
+          const offline = err instanceof TypeError || err.name === 'AbortError';
+          busState = {
+            dir0: [], dir1: [], isDemo: false, loading: false, fetchedAt: 0, updatedAt: '',
+            error: offline ? '無法連線到 TDX，請檢查網路' : err.message
+          };
+        } finally {
+          busInFlight = false;
+          renderBus();
+        }
+      }
+
+      // Swipe / drag navigation across 3 pages
+      let startX = null;
+      let startY = null;
+      let deltaX = 0;
+      let dragging = false;
+
+      function onStart(x, y) {
+        if (settingsModal.classList.contains('open')) return;
+        // 暫時喚醒期間有操作就延長，早上查公車才不會看到一半變黑
+        if (Date.now() < sleepTempWakeUntil) sleepTempWakeUntil = Date.now() + 30000;
+        startX = x;
+        startY = y;
+        deltaX = 0;
+        dragging = true;
+        track.classList.add('dragging');
+        if (currentPage > 0) resetIdleTimer();
+      }
+
+      function onMove(x, y) {
+        if (!dragging || startX === null) return;
+        deltaX = x - startX;
+        const dy = y - startY;
+        if (Math.abs(dy) > Math.abs(deltaX) * 1.4 && Math.abs(deltaX) < 12) return;
+        const base = currentPage * -33.333333;
+        const move = (deltaX / Math.max(1, viewport.clientWidth)) * 33.333333;
+        const clamped = Math.max(-72, Math.min(5, base + move));
+        track.style.transform = `translateX(${clamped}%)`;
+      }
+
+      function onEnd() {
+        if (!dragging) return;
+        dragging = false;
+        track.classList.remove('dragging');
+        const threshold = Math.max(44, viewport.clientWidth * 0.14);
+        if (deltaX < -threshold && currentPage < 2) setPage(currentPage + 1);
+        else if (deltaX > threshold && currentPage > 0) setPage(currentPage - 1);
+        else setPage(currentPage);
+        startX = null;
+        startY = null;
+        deltaX = 0;
+      }
+
+      viewport.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      viewport.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      viewport.addEventListener('touchend', onEnd);
+      viewport.addEventListener('touchcancel', onEnd);
+
+      viewport.addEventListener('mousedown', e => {
+        if (e.target.closest('button, input, select')) return;
+        onStart(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', e => { if (dragging) onMove(e.clientX, e.clientY); });
+      window.addEventListener('mouseup', onEnd);
+
+      // Reset idle on taps in Page 2 & 3
+      document.querySelector('.wx-page').addEventListener('click', () => { if (currentPage === 1) resetIdleTimer(); });
+      document.querySelector('.bus-page').addEventListener('click', () => { if (currentPage === 2) resetIdleTimer(); });
+
+      // Navigation buttons
+      document.getElementById('toWxBtn').addEventListener('click', () => setPage(1));
+      document.getElementById('clockStatusChip').addEventListener('click', () => setPage(2));
+      document.getElementById('wxBackClock').addEventListener('click', () => setPage(0));
+      document.getElementById('wxToBus').addEventListener('click', () => setPage(2));
+      document.getElementById('busBackWx').addEventListener('click', () => setPage(1));
+      document.getElementById('busHomeBtn').addEventListener('click', () => setPage(0));
+
+      nightDimBtn.addEventListener('click', () => {
+        nightDimOn = !nightDimOn;
+        applyDim();
+        showToast(nightDimOn ? '已降低亮度' : '已恢復亮度');
+      });
+
+      sleepOverlay.addEventListener('click', () => {
+        sleepTempWakeUntil = Date.now() + 30000;
+        renderClock();
+        showToast('已暫時喚醒 30 秒');
+      });
+
+      simRainBtn.addEventListener('click', () => {
+        forceRainAlert = !forceRainAlert;
+        simRainBtn.classList.toggle('active', forceRainAlert);
+        renderClock();
+        showToast(forceRainAlert ? '已模擬「明日早晨有雨」' : '已關閉模擬');
+      });
+
+      function setSimTime(value) {
+        simTime = value;
+        simSetAt = Date.now();
+        sleepTempWakeUntil = 0;
+        document.querySelectorAll('.sim-btn[data-sim]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-sim') === value);
+        });
+        renderClock();
+        fetchBusIfNeeded();
+      }
+
+      document.querySelectorAll('.sim-btn[data-sim]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const value = btn.getAttribute('data-sim');
+          setSimTime(value);
+          if (value === '22:00') refreshWeather();
+          if (currentPage > 0) resetIdleTimer();
+        });
+      });
+
+      // Settings modal
+      const cfgDisplayStart = document.getElementById('cfgDisplayStart');
+      const cfgDisplayEnd = document.getElementById('cfgDisplayEnd');
+      const cfgBusStart = document.getElementById('cfgBusStart');
+      const cfgBusEnd = document.getElementById('cfgBusEnd');
+      const cfgStopName = document.getElementById('cfgStopName');
+      const cfgRainThreshold = document.getElementById('cfgRainThreshold');
+      const cfgCity = document.getElementById('cfgCity');
+      const cfgIdleSec = document.getElementById('cfgIdleSec');
+      const cfgDimRange = document.getElementById('cfgDimRange');
+      const cfgDimLabel = document.getElementById('cfgDimLabel');
+      const cfgDistrict = document.getElementById('cfgDistrict');
+      const cfgCwaKey = document.getElementById('cfgCwaKey');
+      const cfgTdxId = document.getElementById('cfgTdxId');
+      const cfgTdxSecret = document.getElementById('cfgTdxSecret');
+
+      function openSettings() {
+        cfgDisplayStart.value = config.displayStart;
+        cfgDisplayEnd.value = config.displayEnd;
+        cfgBusStart.value = config.busStart;
+        cfgBusEnd.value = config.busEnd;
+        cfgStopName.value = config.stopName;
+        cfgRainThreshold.value = String(config.rainThreshold);
+        cfgCity.value = config.city;
+        cfgIdleSec.value = String(config.idleSeconds);
+        cfgDimRange.value = String(config.dimPercent);
+        cfgDimLabel.textContent = `${config.dimPercent}%`;
+        cfgDistrict.value = config.district || '內湖區';
+        cfgCwaKey.value = config.cwaKey || '';
+        cfgTdxId.value = config.tdxId;
+        cfgTdxSecret.value = config.tdxSecret;
+        settingsModal.classList.add('open');
+      }
+
+      function closeSettings() {
+        settingsModal.classList.remove('open');
+        applyDim();
+        renderClock();
+        if (currentPage > 0) resetIdleTimer();
+      }
+
+      document.getElementById('openSettingsClock').addEventListener('click', openSettings);
+      document.getElementById('openSettingsBus').addEventListener('click', openSettings);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+      settingsModal.addEventListener('click', e => { if (e.target === settingsModal) closeSettings(); });
+
+      cfgDimRange.addEventListener('input', () => {
+        cfgDimLabel.textContent = `${cfgDimRange.value}%`;
+        document.documentElement.style.setProperty('--dim-opacity', String(Number(cfgDimRange.value) / 100));
+      });
+
+      function applyNewConfig() {
+        tdxTokenCache = { token: '', expiresAt: 0 };
+        lastBusFetchAtMs = 0;
+        (wxInFlight || Promise.resolve()).then(refreshWeather);
+        fetchBusIfNeeded();
+      }
+
+      document.getElementById('saveCfgBtn').addEventListener('click', () => {
+        config = {
+          displayStart: cfgDisplayStart.value || '18:00',
+          displayEnd: cfgDisplayEnd.value || '00:30',
+          busStart: cfgBusStart.value || '07:00',
+          busEnd: cfgBusEnd.value || '09:00',
+          stopName: cfgStopName.value.trim() || '南京舊宗路口',
+          rainThreshold: Math.max(10, Math.min(100, Number(cfgRainThreshold.value) || 30)),
+          city: cfgCity.value,
+          district: cfgDistrict.value || '內湖區',
+          cwaKey: cfgCwaKey.value.trim(),
+          idleSeconds: Math.max(10, Math.min(180, Number(cfgIdleSec.value) || 30)),
+          dimPercent: Number(cfgDimRange.value) || 0,
+          tdxId: cfgTdxId.value.trim(),
+          tdxSecret: cfgTdxSecret.value.trim()
+        };
+        saveConfig();
+        applyDim();
+        renderClock();
+        applyNewConfig();
+        closeSettings();
+        showToast('設定已儲存');
+      });
+
+      document.getElementById('resetCfgBtn').addEventListener('click', () => {
+        config = { ...DEFAULT_CONFIG };
+        saveConfig();
+        nightDimOn = false;
+        applyDim();
+        renderClock();
+        applyNewConfig();
+        closeSettings();
+        showToast('已重設預設值');
+      });
+
+      // Keyboard arrows for desktop preview
+      window.addEventListener('keydown', e => {
+        if (settingsModal.classList.contains('open')) {
+          if (e.key === 'Escape') closeSettings();
+          return;
+        }
+        if (e.key === 'ArrowRight' && currentPage < 2) setPage(currentPage + 1);
+        if (e.key === 'ArrowLeft' && currentPage > 0) setPage(currentPage - 1);
+      });
+
+      // Init
+      applyDim();
+      renderClock();
+      renderWeather();
+      renderBus();
+      refreshWeather();
+      setInterval(renderClock, 1000);
+    })();
+  </script>
+</body>
+</html>
