@@ -716,17 +716,21 @@
     .sleep-overlay.active { display: flex; }
 
     .sleep-tiny-time {
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      color: rgba(158, 153, 142, 0.35);
+      font-family: "Roboto Condensed", sans-serif-condensed, "HelveticaNeue-CondensedBold", "Helvetica Neue", sans-serif;
+      font-size: min(42vh, 24vw);
+      font-weight: 700;
+      line-height: 1;
       font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.34);
     }
 
+    .sleep-state,
     .sleep-tiny-hint {
-      font-size: 11px;
-      letter-spacing: 0.06em;
-      color: rgba(158, 153, 142, 0.28);
+      font-size: 26px;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.46);
     }
+    .sleep-tiny-hint { font-size: 19px; color: rgba(255, 255, 255, 0.36); }
 
     /* Settings modal */
     .modal-backdrop {
@@ -880,6 +884,7 @@
     .swipe-hint { translate: var(--shift-x) 0; }
     .rain-alert-banner { translate: var(--shift-x) var(--shift-y); }
     .sleep-tiny-time,
+    .sleep-state,
     .sleep-tiny-hint { translate: calc(var(--shift-x) * 12) calc(var(--shift-y) * 12); }
 
     @media (max-height: 430px) {
@@ -987,7 +992,8 @@
 
   <!-- True-black sleep overlay (outside 18:00-00:30) -->
   <div class="sleep-overlay" id="sleepOverlay" role="button" tabindex="0" aria-label="休眠中，點擊暫時喚醒">
-    <div class="sleep-tiny-time" id="sleepTinyTime">休眠中</div>
+    <div class="sleep-tiny-time" id="sleepTinyTime"></div>
+    <div class="sleep-state" id="sleepState">休眠中</div>
     <div class="sleep-tiny-hint">輕點暫時喚醒 30 秒</div>
   </div>
 
@@ -1232,6 +1238,7 @@
       const busFooterHint = document.getElementById('busFooterHint');
       const sleepOverlay = document.getElementById('sleepOverlay');
       const sleepTinyTime = document.getElementById('sleepTinyTime');
+      const sleepState = document.getElementById('sleepState');
       const nightDimBtn = document.getElementById('nightDimBtn');
       const settingsModal = document.getElementById('settingsModal');
       const toastEl = document.getElementById('toast');
@@ -1325,7 +1332,8 @@
         else if (tempAwake) busAwake = true;
         const shouldSleep = !inActive && !tempAwake && !busAwake && !settingsModal.classList.contains('open');
         sleepOverlay.classList.toggle('active', shouldSleep);
-        sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())} · 休眠中（${config.displayStart} 喚醒）`;
+        sleepTinyTime.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        sleepState.textContent = `休眠中 · ${config.displayStart} 喚醒`;
 
         busTick(busOn, shouldSleep);
         checkWeather();
